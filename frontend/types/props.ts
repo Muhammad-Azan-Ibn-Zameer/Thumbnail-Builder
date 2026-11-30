@@ -34,7 +34,6 @@ export type StyleId =
 export interface ThumbnailBuilderProps {
   onJobStarted: (styles: StyleId[]) => void;
   onJobCreated: (jobId: string) => void;
-  onGenerationFinished: () => void;
   onGenerationError: (error: string) => void;
   isGenerating: boolean;
   isLoading : boolean;

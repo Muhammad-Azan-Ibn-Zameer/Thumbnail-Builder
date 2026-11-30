@@ -14,7 +14,6 @@ import { useUploadHeadshot } from "@/hooks/use-upload-headshot";
 import { useCreateJob } from "@/hooks/use-thumbnail";
 import type { StyleId, ThumbnailBuilderProps } from "@/types/props";
 import { ThumbnailResponse } from "@/types/thumbnails";
-import { startThumbnailJobStream } from "@/lib/thumbnail-job-stream";
 import { CooldownTimerState } from "@/types/rateLimit";
 import { RateLimitError } from "@/lib/rateLimit";
 import CooldownTimer from "@/components/ui/cooldown-timer";
@@ -25,7 +24,6 @@ import { setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 export default function ThumbnailBuilder({
   onJobStarted,
   onJobCreated,
-  onGenerationFinished,
   onGenerationError,
   isGenerating,
   data,
@@ -202,26 +200,6 @@ export default function ThumbnailBuilder({
       if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(jobResult.headshot_url);
       if (fileInputRef.current) fileInputRef.current.value = "";
-
-      // 3. Subscribe to real-time status updates via SSE
-      startThumbnailJobStream(
-        {
-        jobId: createdJobId,
-        queryClient,
-        
-        onComplete: () => onGenerationFinished(),
-
-        onFailed: (error) => {
-          onGenerationError(error.error);
-        },
-
-        onError: (error) => {
-          onGenerationError(error.error);
-        },
-      }
-
-    );
-
 
     } catch (err: unknown) {
       if(err instanceof RateLimitError){

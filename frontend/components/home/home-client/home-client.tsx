@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ThumbnailBuilder from "../thumbnail-builder/thumbnail-builder";
 import ThumbnailResults from "../thumbnail-results/thumbnail-results";
 import type { StyleId } from "@/types/props";
 import  {useRetryFailedThumbnail , useRetryAllFailedThumbnails , useDeleteThumbnail, useDeleteAllThumbnails} from '@/hooks/use-thumbnail'
 import { useJobThumbnails } from "@/hooks/use-thumbnail";
 import { useQueryClient } from "@tanstack/react-query";
-import {startThumbnailJobStream} from '@/lib/thumbnail-job-stream'
-import { useEffect } from "react";
+import { startThumbnailJobStream } from '@/lib/thumbnail-job-stream'
 import { RateLimitError } from "@/lib/rateLimit";
 
 import type { ThumbnailCooldownKey, ThumbnailRateLimitErrors } from "@/types/props";
@@ -16,9 +15,7 @@ import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
 import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
 import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
-import { div } from "framer-motion/client";
 import GlobalLoader from "@/components/ui/global-loader";
-import { isPending } from "@reduxjs/toolkit";
 
 
 type PendingDelete =
@@ -32,6 +29,7 @@ type PendingDelete =
 export default function HomeClient() {
 
   const queryClient = useQueryClient()
+  const streamRef = useRef<{ jobId: string; source: EventSource } | null>(null);
 
   //* local states
   const [isGenerating, setIsGenerating] = useState(false);
@@ -67,9 +65,11 @@ export default function HomeClient() {
 
   const {data , isError, error , isLoading} = useJobThumbnails(jobId ?? "" , isGenerating)
 
-  const hasActiveThumbnails = isGenerating || Boolean(data?.thumbnails.some(
+
+  const hasActiveThumbnails = Boolean(data?.thumbnails.some(
     (thumbnail) => thumbnail.status === "pending" || thumbnail.status === "generating",
-  )) 
+  ));
+  const isTerminalJob = data?.status === "completed" || data?.status === "failed";
   const isJobInProgress = isGenerating || hasActiveThumbnails || Object.keys(retryingThumbnails).length > 0;
 
   const {mutateAsync : retryFailedThumbnailsAsync} = useRetryFailedThumbnail()
@@ -90,6 +90,55 @@ export default function HomeClient() {
     }
   }, [isError, error]);
 
+  // Own the job's single SSE stream here so create, retry, and refresh all use
+  // the same subscription. Keep it open after the last thumbnail event so the
+  // following job-complete event can update the job status in the cache.
+  useEffect(() => {
+    if (streamRef.current && streamRef.current.jobId !== jobId) {
+      streamRef.current.source.close();
+      streamRef.current = null;
+    }
+
+    if (!jobId || !data) return;
+
+    if (isTerminalJob) {
+      if (streamRef.current?.jobId === jobId) {
+        streamRef.current.source.close();
+        streamRef.current = null;
+      }
+      return;
+    }
+
+    if (!hasActiveThumbnails || streamRef.current?.jobId === jobId) return;
+
+    const source = startThumbnailJobStream({
+      jobId,
+      queryClient,
+      onComplete: () => {
+        setIsGenerating(false);
+        setLoading(false);
+      },
+      onFailed: (streamError) => {
+        setGenerationError(streamError.error);
+        setIsGenerating(false);
+        setLoading(false);
+      },
+      onError: (streamError) => {
+        setGenerationError(streamError.error);
+        setIsGenerating(false);
+        setLoading(false);
+      },
+    });
+
+    streamRef.current = { jobId, source };
+  }, [jobId, data, hasActiveThumbnails, isTerminalJob, queryClient]);
+
+  // Close the connection if this page is removed while the job is still active.
+  useEffect(() => () => {
+    streamRef.current?.source.close();
+    streamRef.current = null;
+  }, []);
+
 
   // jo fetcher on refresh 
   function handleJobStarted(styles: StyleId[]) {
@@ -98,11 +147,6 @@ export default function HomeClient() {
     setResultStyles(styles);
     setGenerationError("");
     setJobId(null)
-  }
-
-  function handleGenerationFinished() {
-    setIsGenerating(false);
-    setLoading(false)
   }
 
   function handleGenerationError(errorMessage: string) {
@@ -219,22 +263,17 @@ async function handleRetry(styleId: string) :  Promise<void>  {
         }));
 
 
+        //* updating ten stack query catch will change the data which trigger the above useEffect in which the 
+       //* startThumbnailJobStream get called and stream all all the pending / generating thumbnails
+      //? useEffect in which the  startThumbnailJobStream  function is defined get called her
+
+
         // The cache now keeps the shimmer visible, so remove the temporary local retry entry.
         setRetryingThumbnails((current) => {
           const next = { ...current };
           delete next[failed.id];
           return next;
         });
-
-        // SSE updates the cache when this thumbnail finishes or fails.
-        startThumbnailJobStream({
-          jobId,
-          queryClient,
-          onComplete: () => handleGenerationFinished(),
-          onFailed: (err) => handleGenerationError(err.error),
-          onError: (err) => handleGenerationError(err.error),
-        });
-
 
       } catch (error) {
         // The cache is unchanged, so removing the local entry shows the failed card again.
@@ -292,6 +331,9 @@ async function handleRetryAll() : Promise<void> {
         : thumbnail),
     }));
 
+    //* updating ten stack query catch will change the data which trigger the above useEffect in which the 
+    //* startThumbnailJobStream get called and stream all all the pending / generating thumbnails
+    //? useEffect in which the  startThumbnailJobStream  function is defined get called her
 
     // The cache now owns their generating state, so remove the temporary shimmer entries.
     setRetryingThumbnails((current) => {
@@ -299,18 +341,6 @@ async function handleRetryAll() : Promise<void> {
       retryingIds.forEach((id) => delete next[id]);
       return next;
     });
-
-
-        // SSE updates the cache when this thumbnail finishes or fails.
-    startThumbnailJobStream({
-      jobId,
-      queryClient,
-      onComplete: () => handleGenerationFinished(),
-      onFailed: (error) => handleGenerationError(error.error),
-      onError: (error) => handleGenerationError(error.error)
-
-    })
-
     } catch (error) {
 
        setRetryingThumbnails((current) => {
@@ -337,7 +367,6 @@ async function handleRetryAll() : Promise<void> {
         data={data}
         onJobStarted={handleJobStarted}
         onJobCreated={setJobId}
-        onGenerationFinished={handleGenerationFinished}
         onGenerationError={handleGenerationError}
         isGenerating={isJobInProgress}
         isLoading={loading}
@@ -396,3 +425,16 @@ async function handleRetryAll() : Promise<void> {
 
   );
 }
+
+
+
+
+
+//         // SSE updates the cache when this thumbnail finishes or fails.
+//         startThumbnailJobStream({
+//           jobId,
+//           queryClient,
+//           onComplete: () => handleGenerationFinished(),
+//           onFailed: (err) => handleGenerationError(err.error),
+//           onError: (err) => handleGenerationError(err.error),
+//         });

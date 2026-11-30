@@ -108,5 +108,7 @@ export function subscribeToJobStatus(job_id: string, { onThumbnailReady, onThumb
             es.close();
             onError({error : "sse connection get failed"});
     }
+
+    return es;
     
 }
