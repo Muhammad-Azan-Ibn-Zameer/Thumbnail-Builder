@@ -41,8 +41,8 @@ export async function retryFailedThumbnail(thumbnailId: string) {
 }
 
 //retry All failed thumbnails
-export async function retryAllFailedThumbnails(jobId: string) {
-    return await FETCH_API_METHOD(THUMBNAILS_API, `/retry/job/${jobId}`, {
+export async function retryAllFailedThumbnails(jobId: string): Promise<RetryThumbnailResponse[]> {
+    return await FETCH_API_METHOD<RetryThumbnailResponse[]>(THUMBNAILS_API, `/retry/job/${jobId}`, {
         method: 'POST',
     });
 }

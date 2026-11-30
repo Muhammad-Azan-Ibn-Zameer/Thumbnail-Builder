@@ -32,6 +32,8 @@ Implement this in small steps. After each step, pause to review the changes and 
 
 **Check before moving on:** Hard-refresh during initial generation, a single retry, and retry-all. Confirm the loader stays until the job data is available, active work resumes in the UI, and the UI changes to generated or failed when SSE reports completion.
 
+
+
 ## Step 3 — Enforce the active-generation delete guard on the backend
 
 **Purpose:** Prevent deletion from removing database rows that a generation task is still using.

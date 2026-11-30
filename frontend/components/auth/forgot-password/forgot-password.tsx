@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, LoaderCircle, ArrowLeft, LogIn, CheckCircle2 } from "lucide-react";
 import { getRedirectHref } from "@/lib/auth-redirect";
 import { useForgotPassword } from "@/hooks/use-auth";
-import CooldownTimer from "@/components/ui/use-cooldown-timer"
+import CooldownTimer from "@/components/ui/cooldown-timer"
 import { RateLimitError } from "@/lib/rateLimit";
 import { RATE_LIMIT_ACTIONS } from "@/constants";
 import {CooldownTimerState} from "@/types/rateLimit"

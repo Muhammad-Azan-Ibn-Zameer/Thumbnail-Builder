@@ -1,12 +1,12 @@
 import { motion } from 'framer-motion';
 
-export default function RippleWaveLoader() {
+export default function GlobalLoader() {
   return (
     <div className="flex items-center justify-center space-x-1">
       {[...Array(7)].map((_, index) => (
         <motion.div
           key={index}
-          className="h-8 w-2 rounded-full bg-red-500"
+          className="h-8 w-2 rounded-full bg-[var(--orange)]"
           animate={{
             scaleY: [0.5, 1.5, 0.5],
             scaleX: [1, 0.8, 1],

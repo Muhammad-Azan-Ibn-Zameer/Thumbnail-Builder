@@ -10,7 +10,7 @@ import { login } from "@/redux/reducers/authReducer";
 import { getSafeRedirectPath } from "@/lib/auth-redirect";
 import styles from './google-auth.module.css'
 import { useGoogleLogin } from "@react-oauth/google";
-import CooldownTimer from "@/components/ui/use-cooldown-timer";
+import CooldownTimer from "@/components/ui/cooldown-timer";
 import { RateLimitError } from "@/lib/rateLimit";
 import { RATE_LIMIT_ACTIONS } from "@/constants";
 import { CooldownTimerState } from "@/types/rateLimit";

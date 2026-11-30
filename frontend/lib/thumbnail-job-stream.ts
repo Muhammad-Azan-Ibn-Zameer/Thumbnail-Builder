@@ -7,6 +7,7 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { subscribeToJobStatus } from "./job";
 import type { JobResponse } from "@/types/job";
+import { clearThumbnailProgressStart } from "@/lib/thumbnail-progress";
 
 export function startThumbnailJobStream({
   jobId,
@@ -62,6 +63,7 @@ function updateThumbnailInCache(
   jobId: string,
   data: ThumbnailReadyPayload | ThumbnailFailedPayload,
 ) {
+  clearThumbnailProgressStart(jobId, data.id);
   queryClient.setQueryData<JobResponse>(["thumbnails", jobId], (old) => {
     // The create response or job query seeds the complete job before the stream starts.
     if (!old) return old;
