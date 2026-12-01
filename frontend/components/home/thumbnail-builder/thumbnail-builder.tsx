@@ -172,9 +172,7 @@ export default function ThumbnailBuilder({
     onJobStarted(selectedStyles);
     try {
       // Reuse the saved headshot after refresh unless the user picked a new file.
-      const headshotUrl = file
-        ? (await uploadHeadshotAsync(file)).headshot_url
-        : existingHeadshotUrl;
+      const headshotUrl = file ? (await uploadHeadshotAsync(file)).headshot_url  : existingHeadshotUrl;
 
       // Create the job with the selected or previously saved headshot.
       const jobResult = await createJobAsync({
@@ -186,12 +184,21 @@ export default function ThumbnailBuilder({
 
       const createdJobId = jobResult.id;
       const startedAt = Date.now();
+
+      // The API accepted the thumbnail creation. So we Save its start time to localstorage so a page refresh can resume the percentage.
       setThumbnailProgressStarts(
         createdJobId,
         Object.fromEntries(jobResult.thumbnails.map((thumbnail) => [thumbnail.id, startedAt])),
       );
+
+      //* reason to add data into the ten stack query cache after job creation
+      //* is to trigger the useEffect hook in which the stream job data function get called
+      //* and start streaming the  for the pending or generating thumbnails
+      //* so rather then calling the stream job data function in mutiple functions we
+      //* put that function in useEffect hook and in every other function we just update the 
+      //* cache data which trigger the useEffect hook hence the stream job data function get called 
       queryClient.setQueryData(["thumbnails", createdJobId], jobResult);
-      sessionStorage.setItem("jobId", createdJobId);
+
       onJobCreated(createdJobId);
       setFile(null);
 

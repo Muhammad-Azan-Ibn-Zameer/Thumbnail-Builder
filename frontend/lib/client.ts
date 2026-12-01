@@ -53,7 +53,7 @@ export async function FETCH_API_METHOD<T>(basePath: string, endpoint: string, op
 
         }
 
-
+        //* for rate limit error only
         if (!response.ok && response.status === 429) {
             console.log("429 error received")
             const rateLimitError = createRateLimitError(response);
@@ -71,6 +71,7 @@ export async function FETCH_API_METHOD<T>(basePath: string, endpoint: string, op
             const errorData = await response.json();
             throw new Error(errorData.message ?? "Request failed"); // This message is displayed by the frontend.
         }
+        
         const result = await response.json();
         return result.data as T;
 

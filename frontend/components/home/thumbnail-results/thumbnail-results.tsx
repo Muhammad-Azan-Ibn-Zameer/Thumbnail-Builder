@@ -141,7 +141,7 @@ export default function ThumbnailResults({
                   </article>
                 );
               }
-
+              //* only for retry and retry all
               //* if there are thumbnails in the local state show immediate skeleton for them
               //* and skip failed thumbnail UI for them
               const retryStartedAt = thumbnail ? retryingThumbnails[thumbnail.id] : undefined;

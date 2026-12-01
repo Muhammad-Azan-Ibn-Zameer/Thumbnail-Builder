@@ -1,7 +1,7 @@
 
 import {logout} from '@/redux/reducers/authReducer'
 import { store } from "@/redux/store/store";
-
+import {createRateLimitError} from './rateLimit'
 const REFRESH_ACCESS_TOKEN_URL = "/api/v1/auth/refresh-access-token";
 
 
@@ -16,14 +16,27 @@ export async function refreshAccessToken(): Promise< "refreshed" | "expired"> {
 
         console.log("REPONSE RECEIVED FROM  REFRESH ACCESS TOKEN FRONTEND  : " , refreshRequest)
 
+        //* if refresh token is valid then we generate new access token and send it to backend
          if (refreshRequest.ok) return "refreshed"
 
-        if (!refreshRequest.ok && refreshRequest.status == 401) return 'expired'
+        //* if refresh token is also expired then we logout user and send them to login page
+        if (!refreshRequest.ok && refreshRequest.status == 401) { 
+          const errorData =  await refreshRequest.json();
 
+          if(errorData.name == 'INVALID_REFRESH_TOKEN'){
+            return 'expired'
+          }else{
+            throw new Error(errorData.message ?? "Request failed"); // This message is displayed by the frontend.
+          }
+
+        }
+
+        //* for rate limit error only
         if (refreshRequest.status === 429) {
-            // throw createRateLimitError(refreshRequest);
+            throw createRateLimitError(refreshRequest);
         }
           
+        //* for other unhandled errors
           const errorData = await refreshRequest.json()
           throw new Error(errorData.message ?? "Request Failed")
         

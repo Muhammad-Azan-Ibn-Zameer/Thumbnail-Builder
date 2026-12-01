@@ -18,9 +18,7 @@ import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
 import GlobalLoader from "@/components/ui/global-loader";
 
 
-type PendingDelete =
-  | { kind: "single"; thumbnailId: string; styleId?: string; styleName?: string }
-  | { kind: "all"; thumbnailIds: string[] };
+
 
 /**
  * HomeClient component - Main client-side component for thumbnail generation workflow
@@ -34,7 +32,9 @@ export default function HomeClient() {
   //* local states
   const [isGenerating, setIsGenerating] = useState(false);
   const [resultStyles, setResultStyles] = useState<StyleId[]>([]);
-  const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId") : null );
+  const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId")  : null );
+  // "c3a284b2-4144-4562-a811-ab6c1599bf51" 
+
   const [generationError, setGenerationError] = useState<string>('')
   const [loading , setLoading] = useState(false)
 
@@ -90,6 +90,7 @@ export default function HomeClient() {
     }
   }, [isError, error]);
 
+  //? MAIN FUNCTION
   // Own the job's single SSE stream here so create, retry, and refresh all use
   // the same subscription. Keep it open after the last thumbnail event so the
   // following job-complete event can update the job status in the cache.
@@ -249,7 +250,7 @@ async function handleRetry(styleId: string) :  Promise<void>  {
         const response = await retryFailedThumbnailsAsync(failed.id);
         const acceptedIds = [response.thumbnail_id];
 
-        // The API accepted the retry. Save its start time so a page refresh can resume the percentage.
+        // The API accepted the retry. Save its start time to localstorage so a page refresh can resume the percentage.
         setThumbnailProgressStarts(jobId, Object.fromEntries(acceptedIds.map((id) => [id, startedAt])));
 
         // The backend stores `pending` first; show it as `generating` in the frontend.
@@ -438,3 +439,13 @@ async function handleRetryAll() : Promise<void> {
 //           onFailed: (err) => handleGenerationError(err.error),
 //           onError: (err) => handleGenerationError(err.error),
 //         });
+
+
+
+// Start click
+//   → onJobStarted(styles): show generation UI
+//   → create job request
+//   → cache initial job data
+//   → onJobCreated(jobId): select that job store in session storage
+//   → effect sees the cache data it get trigger and call the stream job function
+  

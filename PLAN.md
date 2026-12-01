@@ -44,6 +44,8 @@ Implement this in small steps. After each step, pause to review the changes and 
 
 **Check before moving on:** Verify single and batch delete reject active jobs without removing files or rows. Verify deletion succeeds for jobs whose thumbnails are all terminal.
 
+
+
 ## Step 4 — Reconcile a delete that was interrupted by refresh
 
 **Purpose:** Make the post-refresh screen reflect whether a delete actually completed on the server.
