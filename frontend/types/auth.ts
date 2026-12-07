@@ -59,13 +59,16 @@ export interface ResetPasswordPayload {
   new_password: string;
 }
 
-export interface LoginResponse {
+export interface UserProfile {
   id: string;                                                                         
   full_name: string;                                                              
   email: string;                                                             
   avatar_url: string | null;                                          
   is_verified: boolean                                                              
   created_at: string
+}
+
+export interface LoginResponse extends UserProfile {
   access_token : string
 
 }

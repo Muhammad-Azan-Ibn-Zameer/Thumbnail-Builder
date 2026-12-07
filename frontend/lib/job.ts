@@ -24,7 +24,6 @@ export async function createJob(data:CreateJob): Promise<JobResponse>{
 }
 
 
-
 // get all thumbnails for a job id
 export async function get_all_thumbnails(job_id : string){
     return await FETCH_API_METHOD<JobResponse>(THUMBNAILS_API, `/job/${job_id}`, {

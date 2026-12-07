@@ -7,6 +7,7 @@ import {
   ResendEmailVerificationPayload,
   SignupFormData,
   LoginResponse,
+  UserProfile,
   ResetPasswordPayload,
   GoogleAuthPayload
 } from "@/types/auth";
@@ -76,6 +77,12 @@ export async function googleAuth(data : GoogleAuthPayload): Promise<LoginRespons
     })
 }
 
+
+export async function me(): Promise<UserProfile>{
+  return FETCH_API_METHOD<UserProfile>(AUTH_API, 'me', {
+    method : "GET",
+  })
+}
 //* helper function for password strength check
 
 export const PASSWORD_REQUIREMENTS = [

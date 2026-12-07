@@ -25,7 +25,7 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
         queryFn : () => get_all_thumbnails(jobId) ,
         
         // 3. enabled: ONLY run this query if jobId exists (don't fetch if jobId is null/empty)    
-        enabled: !!jobId && !isGenerating,       
+        enabled: !!jobId && !isGenerating,
 
         //4  how long data will remain cached 
         // prevents time-based staleness, but inactive cache data can still be removed after the default gcTime of five minutes.

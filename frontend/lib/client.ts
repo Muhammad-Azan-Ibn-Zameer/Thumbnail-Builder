@@ -11,7 +11,7 @@ export async function FETCH_API_METHOD<T>(basePath: string, endpoint: string, op
 
         const headers = new Headers(options?.headers)
         // setting content type
-        if (!headers.has("Content-Type") && !(options?.body instanceof FormData)) {
+        if ( options?.body != null && !headers.has("Content-Type") && !(options?.body instanceof FormData)) {
             headers.set("Content-Type", "application/json")
         }
 

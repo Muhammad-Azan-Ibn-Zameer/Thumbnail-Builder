@@ -15,11 +15,8 @@ import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
 import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
 import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
+import {PendingDelete} from '@/types/stateTypes'
 import GlobalLoader from "@/components/ui/global-loader";
-
-
-
-
 /**
  * HomeClient component - Main client-side component for thumbnail generation workflow
  * Handles state management for thumbnail generation, deletion, and retry operations
@@ -66,11 +63,11 @@ export default function HomeClient() {
   const {data , isError, error , isLoading} = useJobThumbnails(jobId ?? "" , isGenerating)
 
 
-  const hasActiveThumbnails = Boolean(data?.thumbnails.some(
+  const hasPendingThumbnails = Boolean(data?.thumbnails.some(
     (thumbnail) => thumbnail.status === "pending" || thumbnail.status === "generating",
   ));
   const isTerminalJob = data?.status === "completed" || data?.status === "failed";
-  const isJobInProgress = isGenerating || hasActiveThumbnails || Object.keys(retryingThumbnails).length > 0;
+  const isJobInProgress = isGenerating || hasPendingThumbnails || Object.keys(retryingThumbnails).length > 0;
 
   const {mutateAsync : retryFailedThumbnailsAsync} = useRetryFailedThumbnail()
   const {mutateAsync : retryAllFailedThumbnailsAsync} = useRetryAllFailedThumbnails()
@@ -90,10 +87,13 @@ export default function HomeClient() {
     }
   }, [isError, error]);
 
+
+  
   //? MAIN FUNCTION
   // Own the job's single SSE stream here so create, retry, and refresh all use
   // the same subscription. Keep it open after the last thumbnail event so the
   // following job-complete event can update the job status in the cache.
+
   useEffect(() => {
     if (streamRef.current && streamRef.current.jobId !== jobId) {
       streamRef.current.source.close();
@@ -102,6 +102,8 @@ export default function HomeClient() {
 
     if (!jobId || !data) return;
 
+
+    //* when all thumbnails generation is complete this if runs and close SSE connection
     if (isTerminalJob) {
       if (streamRef.current?.jobId === jobId) {
         streamRef.current.source.close();
@@ -110,7 +112,9 @@ export default function HomeClient() {
       return;
     }
 
-    if (!hasActiveThumbnails || streamRef.current?.jobId === jobId) return;
+    if (!hasPendingThumbnails || streamRef.current?.jobId === jobId) return;
+
+    //* all above if condition are there to prevent the stream from being opened multiple times
 
     const source = startThumbnailJobStream({
       jobId,
@@ -132,7 +136,7 @@ export default function HomeClient() {
     });
 
     streamRef.current = { jobId, source };
-  }, [jobId, data, hasActiveThumbnails, isTerminalJob, queryClient]);
+  }, [jobId, data, hasPendingThumbnails, isTerminalJob, queryClient]);
 
   // Close the connection if this page is removed while the job is still active.
   useEffect(() => () => {
@@ -147,7 +151,13 @@ export default function HomeClient() {
     setLoading(true)
     setResultStyles(styles);
     setGenerationError("");
+    sessionStorage.removeItem("jobId");
     setJobId(null)
+  }
+
+  function handleJobCreated(createdJobId: string) {
+    sessionStorage.setItem("jobId", createdJobId);
+    setJobId(createdJobId);
   }
 
   function handleGenerationError(errorMessage: string) {
@@ -367,7 +377,7 @@ async function handleRetryAll() : Promise<void> {
       <ThumbnailBuilder
         data={data}
         onJobStarted={handleJobStarted}
-        onJobCreated={setJobId}
+        onJobCreated={handleJobCreated}
         onGenerationError={handleGenerationError}
         isGenerating={isJobInProgress}
         isLoading={loading}
@@ -406,18 +416,9 @@ async function handleRetryAll() : Promise<void> {
 
 
 
+      {isLoading && <GlobalLoader />}
+
   
-     {
-     
-     
-      
-      isLoading && ( <div className="left-0 right-0 top-0 z-20 absolute flex justify-center items-center bg-[rgba(0,0,0,0.6)] h-full w-full" >
-          <GlobalLoader/>
-        </div>)
-        
-        }
-
-
     </main>
 
 
