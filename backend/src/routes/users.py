@@ -15,6 +15,8 @@ from ..core.config import ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET, ALOGRITHEM
 from ..core.limter import limiter
 
 from slowapi.util import get_remote_address
+from ..core.dependencies import get_current_user
+from ..models.models import User
 
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -210,6 +212,14 @@ async def google_auth(request: Request, data : GoogleLoginIn , response : Respon
     )
      
 
+@router.get('/me' , response_model=ApiResponse[UserPublic])
+async def me(request : Request , response : Response , curr_user : User =  Depends(get_current_user)):
+     
+     return ApiResponse(
+     message="User is logged in",
+     data=UserPublic.model_validate(curr_user).model_dump()
+     )
+
 
 @router.post("/logout", response_model=ApiResponse)
 async def logout(
@@ -217,7 +227,7 @@ async def logout(
     request: Request,
     session: AsyncSession = Depends(get_async_session),
 ):
-    current_user = None
+    current_user : User | None = None
     access_token =  request.cookies.get("access_token")
     refresh_token = request.cookies.get("refresh_token")
 
@@ -233,7 +243,7 @@ async def logout(
         else:
             user_id = access_payload.get("user_id")
             if user_id is not None:
-                current_user = (
+                current_user : User = (
                     await session.exec(select(User).where(User.id == user_id))
                 ).first()
 
@@ -249,11 +259,11 @@ async def logout(
         else:
             user_id = refresh_payload.get("user_id")
             if user_id is not None:
-                refresh_user = (
+                refresh_user : User = (
                     await session.exec(select(User).where(User.id == user_id))
                 ).first()
                 if refresh_user is not None and refresh_user.refresh_token == refresh_token:
-                    current_user = refresh_user
+                    current_user : User = refresh_user
 
     if current_user is not None:
         current_user.refresh_token = None

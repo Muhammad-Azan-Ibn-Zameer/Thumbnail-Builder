@@ -1,8 +1,8 @@
 
-import { LoginResponse } from "./auth"
+import { UserProfile } from "./auth"
 
 
 export interface AuthState {
-    user : LoginResponse | null ,
+    user : UserProfile | null ,
     isAuthenticated : boolean 
 }

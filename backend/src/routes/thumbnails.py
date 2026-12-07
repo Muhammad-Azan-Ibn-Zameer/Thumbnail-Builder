@@ -56,7 +56,7 @@ async def upload_headshot(request: Request, response: Response, file : UploadFil
 
 # 2 Then user write the prompt and select the style and the no of images to generates and click the generate button 
 @router.post("/job" , response_model=ApiResponse[JobResponse])
-@limiter.limit("3/hour")
+@limiter.limit("100/hour")
 async def generate_thumbnail(
     request: Request,
     response: Response,
@@ -287,6 +287,20 @@ async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  sess
 
     affected_job_ids = {thumbnail.job_id for thumbnail in thumbnails} # get all job_ids of thumbnails
 
+    active_thumbnails = (await session.exec(
+        select(Thumbnails)
+        .where(
+            Thumbnails.job_id.in_(affected_job_ids),
+            Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
+        )
+    )).all()
+    if active_thumbnails:
+        raise ApplicationException(
+            name="ACTIVE_GENERATION_DELETE_CONFLICT",
+            message="Cannot delete thumbnails while generation is active for an affected job.",
+            statusCode=409,
+        )
+
     for thumbnail in thumbnails:
         if thumbnail.imageKit_file_id: # if imageKit_file_id exists then delete the file from imagekit
             await asyncio.to_thread(delete_file, thumbnail.imageKit_file_id)
@@ -325,6 +339,23 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
     if not thumbnail:
         raise NotFoundException(message="Thumbnail not found")
 
+    active_thumbnail = thumbnail.status in (ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING)
+    if not active_thumbnail:
+        active_thumbnail = bool((await session.exec(
+            select(Thumbnails.id)
+            .where(
+                Thumbnails.job_id == thumbnail.job_id,
+                Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
+            )
+            .limit(1)
+        )).first())
+    if active_thumbnail:
+        raise ApplicationException(
+            name="ACTIVE_GENERATION_DELETE_CONFLICT",
+            message="Cannot delete thumbnails while generation is active for this job.",
+            statusCode=409,
+        )
+
     # delete image from imagekit if exists
     if thumbnail.imageKit_file_id:
        response = await asyncio.to_thread(delete_file , thumbnail.imageKit_file_id)
@@ -343,7 +374,11 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
     )
     
 
-    
+
+#*? Client hit "/jobs/{job_id}/stream" route
+#* stream_job_status() runs ONCE, returns StreamingResponse(event_generator())
+#* Starlette calls event_generator() ONCE → gets a generator object
+#*  Starlette does `async for chunk in generator:` and sends each chunk to the client
 @router.get("/jobs/{job_id}/stream")
 @limiter.limit("10/minute")
 async def stream_job_status(request:Request , job_id: str , curr_user: User = Depends(get_current_user)):
@@ -410,7 +445,8 @@ async def stream_job_status(request:Request , job_id: str , curr_user: User = De
                 return
             
         #* --- KEEP-ALIVE HEARTBEAT ---                                                                                                                             
-        # Send an SSE comment to keep the connection open while OpenAI generates                                                                                   
+        # Send an SSE comment to keep the connection open while OpenAI generates
+        logger.info("Sending heartbeat ping to keep connection alive")                                                                                   
         yield ": ping\n\n"        
         await asyncio.sleep(1.5) # loop runs after 1.5 seconds everytime
 
@@ -422,3 +458,7 @@ async def stream_job_status(request:Request , job_id: str , curr_user: User = De
             "connection": "keep-alive",
             "x-accel-buffering": "no"
         })
+
+
+
+#* Starlette is a lightweight Python ASGI (Asynchronous Server Gateway Interface) framework and toolkit for building asynchronous web services.

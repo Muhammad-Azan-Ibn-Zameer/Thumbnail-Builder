@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # request: the original HTTP request
 # exc: the limit object and 429 exception details
-
+#* custom rate limit handler for slowapi's RateLimitExceeded exception
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
     """Add rate-limit details to the 429 response and record the cooldown.
 
@@ -86,6 +86,8 @@ async def application_exception_handler(request: Request, exc: ApplicationExcept
     logger.exception(
     f"handled exception on {request.method} {request.url.path}"
     )
+
+    logger.exception(f'Error Object: {exc}')
     response = JSONResponse(
         status_code=exc.statusCode,
         content={

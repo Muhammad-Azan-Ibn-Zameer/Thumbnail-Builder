@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation , useQuery } from "@tanstack/react-query";
 import {
   EmailVerificationPayload,
   ForgotPasswordFormData,
@@ -9,7 +9,7 @@ import {
   SignupFormData,
   GoogleAuthPayload
 } from "@/types/auth";
-import { SignupUser , LoginUser, ResendVerificationEmail, forgotPassword, resetPassword, logoutUser, EmailVerification, googleAuth} from "@/lib/auth";
+import { SignupUser , me , LoginUser, ResendVerificationEmail, forgotPassword, resetPassword, logoutUser, EmailVerification, googleAuth} from "@/lib/auth";
 
 
 export function useGoogleAuth(){
@@ -60,6 +60,14 @@ export function useResetPassword(){
 }
 
 
+export function useMe(enabled = true){
+    return useQuery({
+        queryKey : ["me"],
+        queryFn : me,
+        enabled,
+        retry: false,
+    })
+}
 export function useLogoutUser(){
     return useMutation({
         mutationFn : () => logoutUser()

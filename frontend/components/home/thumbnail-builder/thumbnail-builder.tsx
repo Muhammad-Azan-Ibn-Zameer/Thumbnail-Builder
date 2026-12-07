@@ -14,19 +14,20 @@ import { useUploadHeadshot } from "@/hooks/use-upload-headshot";
 import { useCreateJob } from "@/hooks/use-thumbnail";
 import type { StyleId, ThumbnailBuilderProps } from "@/types/props";
 import { ThumbnailResponse } from "@/types/thumbnails";
-import { startThumbnailJobStream } from "@/lib/thumbnail-job-stream";
 import { CooldownTimerState } from "@/types/rateLimit";
 import { RateLimitError } from "@/lib/rateLimit";
-import CooldownTimer from "@/components/ui/use-cooldown-timer";
+import CooldownTimer from "@/components/ui/cooldown-timer";
 import { styleOptions ,RATE_LIMIT_ACTIONS} from '@/constants'
+import { setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 
 
 export default function ThumbnailBuilder({
   onJobStarted,
   onJobCreated,
-  onFailedOrSucess,
+  onGenerationError,
   isGenerating,
   data,
+  isLoading
 }: ThumbnailBuilderProps) {
   const queryClient = useQueryClient(); //* used for adding thumbnails data to the ten stack query cache
 
@@ -36,7 +37,7 @@ export default function ThumbnailBuilder({
 
   //* cooldown timer and rate limiter setup
   const [cooldown, setCooldown] = useState<CooldownTimerState>({ isActive: false });
-
+  console.log(cooldown.isActive)
   
   //* local states
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,9 +172,7 @@ export default function ThumbnailBuilder({
     onJobStarted(selectedStyles);
     try {
       // Reuse the saved headshot after refresh unless the user picked a new file.
-      const headshotUrl = file
-        ? (await uploadHeadshotAsync(file)).headshot_url
-        : existingHeadshotUrl;
+      const headshotUrl = file ? (await uploadHeadshotAsync(file)).headshot_url  : existingHeadshotUrl;
 
       // Create the job with the selected or previously saved headshot.
       const jobResult = await createJobAsync({
@@ -184,8 +183,22 @@ export default function ThumbnailBuilder({
       });
 
       const createdJobId = jobResult.id;
+      const startedAt = Date.now();
+
+      // The API accepted the thumbnail creation. So we Save its start time to localstorage so a page refresh can resume the percentage.
+      setThumbnailProgressStarts(
+        createdJobId,
+        Object.fromEntries(jobResult.thumbnails.map((thumbnail) => [thumbnail.id, startedAt])),
+      );
+
+      //* reason to add data into the ten stack query cache after job creation
+      //* is to trigger the useEffect hook in which the stream job data function get called
+      //* and start streaming the  for the pending or generating thumbnails
+      //* so rather then calling the stream job data function in mutiple functions we
+      //* put that function in useEffect hook and in every other function we just update the 
+      //* cache data which trigger the useEffect hook hence the stream job data function get called 
       queryClient.setQueryData(["thumbnails", createdJobId], jobResult);
-      sessionStorage.setItem("jobId", createdJobId);
+
       onJobCreated(createdJobId);
       setFile(null);
 
@@ -195,38 +208,12 @@ export default function ThumbnailBuilder({
       setPreviewUrl(jobResult.headshot_url);
       if (fileInputRef.current) fileInputRef.current.value = "";
 
-      // 3. Subscribe to real-time status updates via SSE
-      startThumbnailJobStream(
-        {
-        jobId: createdJobId,
-        queryClient,
-        
-        onComplete : (data) => {
-          if (data.status === "failed") {
-            onFailedOrSucess(data.job_error || '');
-          } else {
-            onFailedOrSucess();
-          }
-        },
-
-        onFailed: (error) => {
-          onFailedOrSucess(error.error);
-        },
-
-        onError: (error) => {
-          onFailedOrSucess(error.error);
-        },
-      }
-
-    );
-
-
     } catch (err: unknown) {
       if(err instanceof RateLimitError){
        queryClient.invalidateQueries({queryKey : ['cooldown']})
         setRateLimitError(err)
       }
-      onFailedOrSucess(
+      onGenerationError(
         err instanceof Error ? err.message : "Generation failed",
       );
     }
@@ -426,7 +413,7 @@ export default function ThumbnailBuilder({
         aria-disabled={
           (!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0 || isGenerating
         }
-        disabled={isGenerating || cooldown.isActive}
+        disabled={isGenerating || cooldown.isActive || isLoading}
         onClick={handleGenerate}
       >
         {/* || isRateLimited */}
@@ -435,18 +422,19 @@ export default function ThumbnailBuilder({
         </span>
 
         <span className="font-mono">
-          {isGenerating
+          {isLoading
             ? "Preparing your thumbnails..."
             : "Generate Thumbnails"}
         </span>
 
-        {isGenerating ? (
+        {isLoading ? (
           <LoaderCircle className="button-loader" aria-hidden="true" />
         ) : (
           <ArrowRight className="button-arrow" aria-hidden="true" />
         )}
       </button>
 
+        <div className=" font-mono text-[#f36b45] text-center mt-4">
       <CooldownTimer
       action={[
         RATE_LIMIT_ACTIONS.thumbnails.uploadHeadshot,
@@ -456,6 +444,7 @@ export default function ThumbnailBuilder({
       retryAfterExpiresAt={rateLimitError?.retryAfterExpiresAt}
       onCooldownChange={setCooldown}
       />
+      </div>
       
     </section>
   );

@@ -24,7 +24,6 @@ export async function createJob(data:CreateJob): Promise<JobResponse>{
 }
 
 
-
 // get all thumbnails for a job id
 export async function get_all_thumbnails(job_id : string){
     return await FETCH_API_METHOD<JobResponse>(THUMBNAILS_API, `/job/${job_id}`, {
@@ -41,8 +40,8 @@ export async function retryFailedThumbnail(thumbnailId: string) {
 }
 
 //retry All failed thumbnails
-export async function retryAllFailedThumbnails(jobId: string) {
-    return await FETCH_API_METHOD(THUMBNAILS_API, `/retry/job/${jobId}`, {
+export async function retryAllFailedThumbnails(jobId: string): Promise<RetryThumbnailResponse[]> {
+    return await FETCH_API_METHOD<RetryThumbnailResponse[]>(THUMBNAILS_API, `/retry/job/${jobId}`, {
         method: 'POST',
     });
 }
@@ -108,5 +107,7 @@ export function subscribeToJobStatus(job_id: string, { onThumbnailReady, onThumb
             es.close();
             onError({error : "sse connection get failed"});
     }
+
+    return es;
     
 }

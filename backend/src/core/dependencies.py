@@ -74,7 +74,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=F
 # └─────────────────────────────────────────────────────────────────────┘
 
 
-async def get_current_user(
+async def   get_current_user(
     request: Request,
     token_from_header: str | None = Depends(oauth2_scheme),
     session: AsyncSession = Depends(get_async_session),
@@ -101,7 +101,7 @@ async def get_current_user(
 
     if token is None:
         # No token anywhere → user is not logged in at all
-        raise UnauthorizedException(message="Not authenticated")
+        raise UnauthorizedException(message="Not authenticated" , name="INVALID_ACCESS_TOKEN")
 
     # ── STEP 2: Decode the JWT ─────────────────────────────────────────
     # jwt.decode() does TWO checks automatically:

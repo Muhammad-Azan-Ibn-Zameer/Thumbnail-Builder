@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { RateLimitError  } from "@/lib/rateLimit";
 import {CooldownTimerState} from "@/types/rateLimit"
-import CooldownTimer from "@/components/ui/use-cooldown-timer"
+import CooldownTimer from "@/components/ui/cooldown-timer"
 export default function LoginForm() {
 
   const queryClient = useQueryClient();

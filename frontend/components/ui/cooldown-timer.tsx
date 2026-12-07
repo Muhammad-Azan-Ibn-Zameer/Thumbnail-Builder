@@ -66,6 +66,7 @@ export default function CooldownTimer({
   // Keep the app-wide cooldown status separate for parent controls that affect all actions.
   const isApplicationCooldownActive = Math.ceil((validApplicationExpiry - now) / 1000) > 0;
 
+
   useEffect(() => {
 
      const current =  queryClient.getQueryData<CooldownStatus[]>(["cooldown"])
