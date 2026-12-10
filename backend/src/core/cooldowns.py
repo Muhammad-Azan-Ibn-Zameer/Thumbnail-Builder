@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from redis.asyncio import Redis
 
+
 from .config import REDIS_URL
 
 logger = logging.getLogger(__name__)
@@ -20,8 +21,8 @@ class RateLimitCooldownStore:
 
     #* Create the Redis client when CooldownStore is instantiated.
     # Redis will establish the network connection only when an operation runs.
-    def __init__(self) -> None:
-        self._redis = Redis.from_url(REDIS_URL, decode_responses=True) if REDIS_URL else None
+    def __init__(self , redis_client: Redis) -> None:
+        self._redis = redis_client
 
     #* Check that Redis is reachable, or warn when it's not.
     async def verify_connection(self) -> None:
@@ -31,12 +32,6 @@ class RateLimitCooldownStore:
             return
         # sends the Redis PING command over the network and waits for the PONG response.
         await self._redis.ping()
-
-    #* Close the Redis connection when the FastAPI application shuts down.
-    async def close(self) -> None:
-        logger.info(f"close function called")
-        if self._redis is not None:
-            await self._redis.aclose()
 
 
     #* Save a single cooldown record for one identity, scope, and action until it expires.
@@ -123,4 +118,7 @@ def _hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-rate_limiter_cooldown_store = RateLimitCooldownStore()
+
+
+
+

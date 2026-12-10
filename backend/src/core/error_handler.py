@@ -8,7 +8,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from redis.exceptions import RedisError
 
-from .cooldowns import CooldownStoreUnavailable, rate_limiter_cooldown_store
+from .cooldowns import CooldownStoreUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,8 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
 
     logger.info(f"Storing cooldown record for {identity} on {action} expires at {expires_at}")
     try:
-        await rate_limiter_cooldown_store.record(
+        cooldown_store = request.app.state.rate_limiter_cooldown_store
+        await cooldown_store.record(
             identity=identity,
             scope=scope,
             action=action,

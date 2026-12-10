@@ -1,4 +1,4 @@
-from fastapi import FastAPI , Request 
+from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from src.db.db import create_db_and_tables
 from src.routes.thumbnails import router as thumbnails_router
@@ -16,8 +16,11 @@ from slowapi.middleware import SlowAPIMiddleware
 
 
 from src.core.limter import limiter
-from src.core.cooldowns import rate_limiter_cooldown_store
+from src.core.cooldowns import RateLimitCooldownStore
 from src.core.logger import setup_logging
+
+from src.core.redis_client import RedisClient
+from  src.services.redis_cache import RedisCached
 
 #* Initialize colored logging setup
 setup_logging()
@@ -29,20 +32,32 @@ setup_logging()
 # the code after the yield statement will execute.
 
 @asynccontextmanager
-async def lifespan(app:FastAPI):
-    # Perform any startup tasks here
+async def lifespan(app: FastAPI):
+    # redis client is created and stored in the app.state object, which is a general-purpose storage space on your app object,
+    # a place to attach things you want to be reachable from anywhere the app is available.
+    # You can put any attribute on it.
+    redis_client = RedisClient()._redis
+    if redis_client is None:
+        raise RuntimeError("REDIS_URL must be configured to start the application")
+
     try:
-        await rate_limiter_cooldown_store.verify_connection()
-    except Exception:
-        # Do not log the Redis URL; connection details can contain credentials.
-        import logging
-        logging.getLogger(__name__).exception("Configured Redis service is unavailable")
-        raise
-    await create_db_and_tables()
-    yield
-    # Perform any shutdown tasks here
-    await rate_limiter_cooldown_store.close()
-    print("application stopped")
+        try:
+            await redis_client.ping()
+        except Exception:
+            # Do not log the Redis URL; connection details can contain credentials.
+            import logging
+            logging.getLogger(__name__).exception("Configured Redis service is unavailable")
+            raise
+
+        app.state.redis = redis_client
+        app.state.rate_limiter_cooldown_store = RateLimitCooldownStore(redis_client)
+        app.state.redis_cache = RedisCached(redis_client)
+
+        await create_db_and_tables()
+        yield
+    finally:
+        await redis_client.aclose()
+        print("application stopped")
 
 
 

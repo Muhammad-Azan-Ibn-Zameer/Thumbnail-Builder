@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from redis.exceptions import RedisError
 from slowapi.util import get_remote_address
 
-from ..core.cooldowns import CooldownStoreUnavailable, rate_limiter_cooldown_store
+from ..core.cooldowns import CooldownStoreUnavailable
 from ..core.exceptions import (
     ApplicationException,
     CooldownStatusRateLimitException,
@@ -25,12 +25,14 @@ async def get_cooldowns(request: Request) -> ApiResponse[list[CooldownStatus]]:
     client_ip = get_remote_address(request)
     identities = [get_rate_limit_key(request), client_ip]
 
-    try:#* this function work as a ratelimiter for this end point it allows only 30 request to this endpoint in 60 seconds
+    try:
+        cooldown_store = request.app.state.rate_limiter_cooldown_store
+        #* this function work as a ratelimiter for this end point it allows only 30 request to this endpoint in 60 seconds
         #* other wise if request as more then 30 with in 60 seconds then ti retunrs the remaning time after which user can request to this endpoint
-        retry_after = await rate_limiter_cooldown_store.check_status_rate_limit(client_ip) 
+        retry_after = await cooldown_store.check_status_rate_limit(client_ip)
         if retry_after is not None:
             raise CooldownStatusRateLimitException(retry_after=retry_after)
-        active_cooldowns = await rate_limiter_cooldown_store.get_active(identities)
+        active_cooldowns = await cooldown_store.get_active(identities)
 
     except CooldownStoreUnavailable as exc:
         logger.exception("Redis failed while reading cooldown status")
