@@ -30,11 +30,17 @@ import json
 
 from ..core.dependencies import get_current_user
 
+from redis.asyncio import Redis
 
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/thumbnails", tags=["Thumbnails"])
+
+#? Keep the read and invalidation paths on the same per-user job cache key.
+def _job_cache_key(job_id: str, user_id: str) -> str:
+    return f"job:{job_id}:user:{user_id}"
+
 
 #1 User upload the Image from frontend we saved that in imagekit
 @router.post("/upload-headshot" , response_model=ApiResponse[UploadHeadshotResponse])
@@ -56,7 +62,7 @@ async def upload_headshot(request: Request, response: Response, file : UploadFil
 
 # 2 Then user write the prompt and select the style and the no of images to generates and click the generate button 
 @router.post("/job" , response_model=ApiResponse[JobResponse])
-@limiter.limit("100/hour")
+@limiter.limit("2/minute")
 async def generate_thumbnail(
     request: Request,
     response: Response,
@@ -118,6 +124,7 @@ async def generate_thumbnail(
 
     # await asyncio.create_task(process_job(job.id)) # THIS IS BLOCKING CODE  # this way we only return the response to the user when all the thumbnails are generated and uploaded successfully. which is not a good idea because it will take a long time to generate the thumbnails and the user will have to wait for the response.
     asyncio.create_task(process_job(job.id)) # schedule task on event loop  # this way we return the response to the user immediately and the thumbnails will be generated and uploaded in the background. which is a good idea because it will not block the user and the user can continue to use the app while the thumbnails are being generated.
+
     return ApiResponse(
         message="Job created successfully. Thumbnails are being generated.",
         data=job_snapshot
@@ -127,6 +134,24 @@ async def generate_thumbnail(
 @router.get("/job/{job_id}" , response_model=ApiResponse[JobResponse])
 async def get_thumbnails(request : Request, response: Response, job_id: str, session: AsyncSession = Depends(get_async_session) , curr_user: User = Depends(get_current_user)):
     logger.info(f"Received request to get thumbnails for job_id: {job_id}")
+
+    #? Scope cached job details to both the job and its authenticated owner.
+    key = _job_cache_key(job_id, curr_user.id)
+    redis_cache_object = request.app.state.redis_cache
+
+    #? Reuse cached data only when a cache entry exists; active jobs are never cached below.
+    cached_values = await redis_cache_object.get(key=key)
+
+    if cached_values is not None:
+        #? Only serve a cached terminal response; discard legacy active-job entries.
+        if cached_values.get("status") in (JobStatus.COMPLETED.value, JobStatus.FAILED.value):
+            print("data servered from the cache")
+            return ApiResponse(
+                message="Job retrieved successfully.",
+                data=cached_values
+            )
+        await redis_cache_object.delete(key=key)
+
 
     job = (await session.exec(
         select(Job).where(Job.id == job_id, Job.user_id == curr_user.id)
@@ -153,9 +178,7 @@ async def get_thumbnails(request : Request, response: Response, job_id: str, ses
             created_at=t.created_at.isoformat())    
         )
 
-    return ApiResponse(
-        message="Job retrieved successfully.",
-        data=JobResponse(
+    data = JobResponse(
             id=job.id,
             user_prompt=job.user_prompt,
             status=job.status,
@@ -165,12 +188,24 @@ async def get_thumbnails(request : Request, response: Response, job_id: str, ses
             error_message=job.error_message,
             thumbnails=thumbails_list
         )
+
+    #? Cache only terminal jobs so refreshes during generation see fresh status and can resume SSE.
+    if data.status in (JobStatus.COMPLETED.value, JobStatus.FAILED.value):
+        await redis_cache_object.set(
+            key=key,
+            value=data.model_dump(mode="json"),
+            ttl_seconds=3600,
+        )
+                                                  
+    return ApiResponse(
+        message="Job retrieved successfully.",
+        data=data
     )
 
 
 # if any thumbnail got failed and user wants to re-generate it
 @router.post('/retry/thumbnail/{thumbnail_id}' , response_model=ApiResponse[RetryThumbnailResponse])
-@limiter.limit("1000/hour")
+@limiter.limit("2/minute")
 async def retry_thumbnail_generation(request: Request, response: Response, thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
     logger.info(f"rety thumbnail route hit for thumbnail id : {thumbnail_id}")
     thumbnail = (await session.exec(
@@ -200,6 +235,9 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
     job.status = JobStatus.PENDING
     await session.commit()
 
+    #? Remove the complete job snapshot from cache so the next GET sees this retry as pending.
+    await request.app.state.redis_cache.delete(_job_cache_key(job.id, curr_user.id))
+
     #* 2 task created in event loop of uvicorn but run when the function returns 
     asyncio.create_task(generate_single_thumbnail(
         thumbnail_id=thumbnail.id,
@@ -216,7 +254,7 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
     
 # if multiple thumbnail fails and user wants to batch generate
 @router.post('/retry/job/{job_id}' , response_model=ApiResponse[list[RetryThumbnailResponse]])
-@limiter.limit("1000/hour")
+@limiter.limit("2/minute")
 async def retry_job_thumbnails(request: Request, response: Response, job_id : str  ,session :  AsyncSession = Depends(get_async_session), curr_user: User = Depends(get_current_user)):
 
     job = (await session.exec(
@@ -244,7 +282,11 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
         thumbnail.error_message = None
         response.append(RetryThumbnailResponse(thumbnail_id=thumbnail.id , job_id=thumbnail.job_id , status=thumbnail.status))
 
+    job.status = JobStatus.PENDING
     await session.commit()
+
+    #? Remove the completed job snapshot from cache before the retried thumbnails start generating.
+    await request.app.state.redis_cache.delete(_job_cache_key(job.id, curr_user.id))
 
     for thumbnail in failed_thumbnails:
         asyncio.create_task(generate_single_thumbnail(
@@ -259,7 +301,7 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
 
 
 @router.delete('/delete-batch' , response_model=ApiResponse[list[ThumbnailDeleteResponse]])
-async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  session : AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
+async def delete_batch_thumbnails(request: Request, thumbnail_ids : ThumbnailDeleteRequest ,  session : AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
     requested_ids = list(dict.fromkeys(thumbnail_ids.thumbnail_ids)) # to avoid duplicates
     thumbnails = (await session.exec(
         select(Thumbnails)
@@ -294,12 +336,14 @@ async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  sess
             Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
         )
     )).all()
+
     if active_thumbnails:
         raise ApplicationException(
             name="ACTIVE_GENERATION_DELETE_CONFLICT",
             message="Cannot delete thumbnails while generation is active for an affected job.",
             statusCode=409,
         )
+
 
     for thumbnail in thumbnails:
         if thumbnail.imageKit_file_id: # if imageKit_file_id exists then delete the file from imagekit
@@ -311,6 +355,12 @@ async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  sess
     await delete_empty_jobs(session, affected_job_ids)
     await session.commit()
 
+    #? Delete  every affected job snapshot from the cache after the database deletion commits.
+    for affected_job_id in affected_job_ids:
+        await request.app.state.redis_cache.delete(
+            _job_cache_key(affected_job_id, curr_user.id)
+        )
+    
     return ApiResponse(
         message=f"{len(requested_ids)} thumbnail(s) deleted successfully.",
         data=[
@@ -324,7 +374,7 @@ async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  sess
 
 
 @router.delete('/delete/{thumbnail_id}' , response_model=ApiResponse[ThumbnailDeleteResponse])
-async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends(get_async_session) , curr_user: User = Depends(get_current_user)):
+async def delete_thumbnail(request: Request, thumbnail_id : str , session : AsyncSession = Depends(get_async_session) , curr_user: User = Depends(get_current_user)):
 
     thumbnail_result = await session.exec(
             select(Thumbnails) # get all thumbnails
@@ -356,6 +406,8 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
             statusCode=409,
         )
 
+    job_id = thumbnail.job_id
+
     # delete image from imagekit if exists
     if thumbnail.imageKit_file_id:
        response = await asyncio.to_thread(delete_file , thumbnail.imageKit_file_id)
@@ -365,8 +417,13 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
         delete(Thumbnails).where(Thumbnails.id == thumbnail_id)
     )
 
-    await delete_empty_jobs(session , {thumbnail.job_id})
+    await delete_empty_jobs(session , {job_id})
     await session.commit()
+
+    #? Delete the affected job snapshot from the cache after its thumbnail is deleted.
+    await request.app.state.redis_cache.delete(
+        _job_cache_key(job_id, curr_user.id)
+    )
 
     return ApiResponse(
         message="Thumbnail deleted successfully.",
@@ -462,3 +519,10 @@ async def stream_job_status(request:Request , job_id: str , curr_user: User = De
 
 
 #* Starlette is a lightweight Python ASGI (Asynchronous Server Gateway Interface) framework and toolkit for building asynchronous web services.
+
+
+
+#? About cache
+# A retry changes the job and thumbnail rows in the database, then deletes the whole cached job response for that user/job.
+# A GET during the retry reads fresh pending/generating data from the database, but doesn’t cache it.
+# After generation finishes, the next GET reads the terminal job and caches the complete response again.
