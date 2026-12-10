@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
 from ..db.db import get_async_session
@@ -12,12 +12,13 @@ from sqlmodel import select , delete
 
 
 from ..core.exceptions import ApplicationException, NotFoundException
+from ..core.limter import limiter
 from ..core.response import ApiResponse
 
 from ..schemas.thumbnails_schema import (
     JobResponse, ThumbnailResponse, 
     UploadHeadshotResponse , UploadThumbnailRequest ,
-    UploadThumbnailResponse , RetryThumbnailResponse , 
+    RetryThumbnailResponse ,
     ThumbnailDeleteResponse , ThumbnailDeleteRequest
       )
 
@@ -37,7 +38,8 @@ router = APIRouter(prefix="/thumbnails", tags=["Thumbnails"])
 
 #1 User upload the Image from frontend we saved that in imagekit
 @router.post("/upload-headshot" , response_model=ApiResponse[UploadHeadshotResponse])
-async def upload_headshot(file : UploadFile = File(...) , curr_user: User = Depends(get_current_user)):
+@limiter.limit("10/minute")
+async def upload_headshot(request: Request, response: Response, file : UploadFile = File(...) , curr_user: User = Depends(get_current_user)):
     logger.info(f"Received request to upload headshot: {file.filename}")
     file_bytes = await file.read()
     upload_response = upload_file(file_bytes, file.filename, folder="headshots" )
@@ -53,26 +55,30 @@ async def upload_headshot(file : UploadFile = File(...) , curr_user: User = Depe
 
 
 # 2 Then user write the prompt and select the style and the no of images to generates and click the generate button 
-@router.post("/job" , response_model=ApiResponse[UploadThumbnailResponse])
+@router.post("/job" , response_model=ApiResponse[JobResponse])
+@limiter.limit("100/hour")
 async def generate_thumbnail(
-    request : UploadThumbnailRequest,
+    request: Request,
+    response: Response,
+    thumbnail_request : UploadThumbnailRequest,
     session : AsyncSession = Depends(get_async_session),
     curr_user : User = Depends(get_current_user)
 ):
     logger.info(f"Received request to generate thumbnails")
-    if request.num_of_thumbnails > 3 or request.num_of_thumbnails < 1:
+    if thumbnail_request.num_of_thumbnails > 3 or thumbnail_request.num_of_thumbnails < 1:
         raise ApplicationException(name="VALIDATION", message="Number of thumbnails must be between 1 and 3.", statusCode=400)
 
     job = Job(
         user_id=curr_user.id,
-        user_prompt=request.user_prompt,
+        user_prompt=thumbnail_request.user_prompt,
         status=JobStatus.PENDING,
-        num_of_thumbnails=request.num_of_thumbnails,
-        headshot_url=request.headshot_url
+        num_of_thumbnails=thumbnail_request.num_of_thumbnails,
+        headshot_url=thumbnail_request.headshot_url
     )
     session.add(job)
 
-    for style in request.styles:
+    thumbnails = []
+    for style in thumbnail_request.styles:
         if style not in  STYLE_ORDER:
             raise ApplicationException(name="VALIDATION", message=f"Invalid style: {style}.", statusCode=400)
         else:
@@ -80,23 +86,46 @@ async def generate_thumbnail(
                 job_id=job.id,
                 style_name=style,
                 status=ThumbnailStatus.PENDING.value,
-                imageKit_url=request.headshot_url
+                imageKit_url=thumbnail_request.headshot_url
             )
             session.add(thumbnail)
+            thumbnails.append(thumbnail)
 
     await session.commit()  
+
+    job_snapshot = JobResponse(
+        id=job.id,
+        user_prompt=job.user_prompt,
+        status=job.status,
+        num_of_thumbnails=job.num_of_thumbnails,
+        headshot_url=job.headshot_url,
+        created_at=job.created_at.isoformat(),
+        error_message=job.error_message,
+        thumbnails=[
+            ThumbnailResponse(
+                id=thumbnail.id,
+                job_id=thumbnail.job_id,
+                style_name=thumbnail.style_name,
+                status=thumbnail.status,
+                imageKit_url=thumbnail.imageKit_url,
+                error_message=thumbnail.error_message,
+                variants=None,
+                created_at=thumbnail.created_at.isoformat(),
+            )
+            for thumbnail in thumbnails #* for each thumbnail in thumbnails we create a ThumbnailResponse object and append it to the thumbnails list
+        ],
+    )
 
     # await asyncio.create_task(process_job(job.id)) # THIS IS BLOCKING CODE  # this way we only return the response to the user when all the thumbnails are generated and uploaded successfully. which is not a good idea because it will take a long time to generate the thumbnails and the user will have to wait for the response.
     asyncio.create_task(process_job(job.id)) # schedule task on event loop  # this way we return the response to the user immediately and the thumbnails will be generated and uploaded in the background. which is a good idea because it will not block the user and the user can continue to use the app while the thumbnails are being generated.
     return ApiResponse(
         message="Job created successfully. Thumbnails are being generated.",
-        data=UploadThumbnailResponse(job_id=job.id)
+        data=job_snapshot
     )
-
 
 # 3 get all thumbnails for a job id
 @router.get("/job/{job_id}" , response_model=ApiResponse[JobResponse])
-async def get_thumbnails(job_id: str, session: AsyncSession = Depends(get_async_session) , curr_user: User = Depends(get_current_user)):
+async def get_thumbnails(request : Request, response: Response, job_id: str, session: AsyncSession = Depends(get_async_session) , curr_user: User = Depends(get_current_user)):
     logger.info(f"Received request to get thumbnails for job_id: {job_id}")
 
     job = (await session.exec(
@@ -139,12 +168,11 @@ async def get_thumbnails(job_id: str, session: AsyncSession = Depends(get_async_
     )
 
 
-
-
 # if any thumbnail got failed and user wants to re-generate it
 @router.post('/retry/thumbnail/{thumbnail_id}' , response_model=ApiResponse[RetryThumbnailResponse])
-async def retry_thumbnail_generation(thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
-
+@limiter.limit("1000/hour")
+async def retry_thumbnail_generation(request: Request, response: Response, thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
+    logger.info(f"rety thumbnail route hit for thumbnail id : {thumbnail_id}")
     thumbnail = (await session.exec(
         select(Thumbnails) # get all thumbnails
         .join(Job) # join each thumbnail with its parent job id
@@ -184,12 +212,12 @@ async def retry_thumbnail_generation(thumbnail_id : str  ,session :  AsyncSessio
         message="Thumbnail retry started.",
         data=RetryThumbnailResponse(thumbnail_id=thumbnail.id , job_id=job.id , status=ThumbnailStatus.PENDING)
     )
-    
 
     
 # if multiple thumbnail fails and user wants to batch generate
 @router.post('/retry/job/{job_id}' , response_model=ApiResponse[list[RetryThumbnailResponse]])
-async def retry_thumbnail_generation(job_id : str  ,session :  AsyncSession = Depends(get_async_session), curr_user: User = Depends(get_current_user)):
+@limiter.limit("1000/hour")
+async def retry_job_thumbnails(request: Request, response: Response, job_id : str  ,session :  AsyncSession = Depends(get_async_session), curr_user: User = Depends(get_current_user)):
 
     job = (await session.exec(
         select(Job)
@@ -259,6 +287,20 @@ async def delete_batch_thumbnails(thumbnail_ids : ThumbnailDeleteRequest ,  sess
 
     affected_job_ids = {thumbnail.job_id for thumbnail in thumbnails} # get all job_ids of thumbnails
 
+    active_thumbnails = (await session.exec(
+        select(Thumbnails)
+        .where(
+            Thumbnails.job_id.in_(affected_job_ids),
+            Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
+        )
+    )).all()
+    if active_thumbnails:
+        raise ApplicationException(
+            name="ACTIVE_GENERATION_DELETE_CONFLICT",
+            message="Cannot delete thumbnails while generation is active for an affected job.",
+            statusCode=409,
+        )
+
     for thumbnail in thumbnails:
         if thumbnail.imageKit_file_id: # if imageKit_file_id exists then delete the file from imagekit
             await asyncio.to_thread(delete_file, thumbnail.imageKit_file_id)
@@ -297,6 +339,23 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
     if not thumbnail:
         raise NotFoundException(message="Thumbnail not found")
 
+    active_thumbnail = thumbnail.status in (ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING)
+    if not active_thumbnail:
+        active_thumbnail = bool((await session.exec(
+            select(Thumbnails.id)
+            .where(
+                Thumbnails.job_id == thumbnail.job_id,
+                Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
+            )
+            .limit(1)
+        )).first())
+    if active_thumbnail:
+        raise ApplicationException(
+            name="ACTIVE_GENERATION_DELETE_CONFLICT",
+            message="Cannot delete thumbnails while generation is active for this job.",
+            statusCode=409,
+        )
+
     # delete image from imagekit if exists
     if thumbnail.imageKit_file_id:
        response = await asyncio.to_thread(delete_file , thumbnail.imageKit_file_id)
@@ -315,9 +374,14 @@ async def delete_thumbnail(thumbnail_id : str , session : AsyncSession = Depends
     )
     
 
-    
+
+#*? Client hit "/jobs/{job_id}/stream" route
+#* stream_job_status() runs ONCE, returns StreamingResponse(event_generator())
+#* Starlette calls event_generator() ONCE → gets a generator object
+#*  Starlette does `async for chunk in generator:` and sends each chunk to the client
 @router.get("/jobs/{job_id}/stream")
-async def stream_job_status(job_id: str , curr_user: User = Depends(get_current_user)):
+@limiter.limit("10/minute")
+async def stream_job_status(request:Request , job_id: str , curr_user: User = Depends(get_current_user)):
     logger.info(f"Received Request to Stream Job status for job id {job_id}")
     #* see important notes on SSE connection (backend/src/routes/SSE-Connection-setup-Explaination.md)
 
@@ -381,7 +445,8 @@ async def stream_job_status(job_id: str , curr_user: User = Depends(get_current_
                 return
             
         #* --- KEEP-ALIVE HEARTBEAT ---                                                                                                                             
-        # Send an SSE comment to keep the connection open while OpenAI generates                                                                                   
+        # Send an SSE comment to keep the connection open while OpenAI generates
+        logger.info("Sending heartbeat ping to keep connection alive")                                                                                   
         yield ": ping\n\n"        
         await asyncio.sleep(1.5) # loop runs after 1.5 seconds everytime
 
@@ -393,3 +458,7 @@ async def stream_job_status(job_id: str , curr_user: User = Depends(get_current_
             "connection": "keep-alive",
             "x-accel-buffering": "no"
         })
+
+
+
+#* Starlette is a lightweight Python ASGI (Asynchronous Server Gateway Interface) framework and toolkit for building asynchronous web services.

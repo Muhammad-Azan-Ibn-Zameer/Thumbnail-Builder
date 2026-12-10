@@ -1,36 +1,82 @@
 "use client";
 
-import styles from "./home-client.module.css";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ThumbnailBuilder from "../thumbnail-builder/thumbnail-builder";
 import ThumbnailResults from "../thumbnail-results/thumbnail-results";
 import type { StyleId } from "@/types/props";
 import  {useRetryFailedThumbnail , useRetryAllFailedThumbnails , useDeleteThumbnail, useDeleteAllThumbnails} from '@/hooks/use-thumbnail'
 import { useJobThumbnails } from "@/hooks/use-thumbnail";
 import { useQueryClient } from "@tanstack/react-query";
-import {startThumbnailJobStream} from '@/lib/thumbnail-job-stream'
-import { useEffect } from "react";
+import { startThumbnailJobStream } from '@/lib/thumbnail-job-stream'
+import { RateLimitError } from "@/lib/rateLimit";
+
+import type { ThumbnailCooldownKey, ThumbnailRateLimitErrors } from "@/types/props";
+import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
+import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
+import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
+import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
+import {PendingDelete} from '@/types/stateTypes'
+import GlobalLoader from "@/components/ui/global-loader";
+/**
+ * HomeClient component - Main client-side component for thumbnail generation workflow
+ * Handles state management for thumbnail generation, deletion, and retry operations
+ */
 export default function HomeClient() {
 
   const queryClient = useQueryClient()
-  
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [resultStyles, setResultStyles] = useState<StyleId[]>(['bold_dramatic' ,'music_concert']);  // ['bold_dramatic' ,'music_concert']
-  // const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId"): null);
-  const [jobId, setJobId] = useState<string | null >('133d56d2-cc00-4b94-9c15-ab2599af9ebf');
-  const [generationError, setGenerationError] = useState("")
+  const streamRef = useRef<{ jobId: string; source: EventSource } | null>(null);
 
-  // Ten stack query hooks
-  const {data , isError, error} = useJobThumbnails(jobId ?? "" , isGenerating)
-  // console.log("data" , data , "IsError" , isError , "Error" ,error)
+  //* local states
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [resultStyles, setResultStyles] = useState<StyleId[]>([]);
+  const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId")  : null );
+  // "c3a284b2-4144-4562-a811-ab6c1599bf51" 
+
+  const [generationError, setGenerationError] = useState<string>('')
+  const [loading , setLoading] = useState(false)
+
+  const [retryError, setRetryError] = useState("");
+  const [retryingThumbnails, setRetryingThumbnails] = useState<Record<string, number>>({});
+
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+
+
+  //* rate limiter setup for thumbnail result components (delete , edit , etc buttons)
+  const [rateLimitErrors, setRateLimitErrors] = useState<ThumbnailRateLimitErrors>({});
+  const { cooldowns, showMessage: showCooldownMessage, secondsRemaining: cooldownSecondsRemaining } = useThumbnailCooldowns(rateLimitErrors);
+  function clearRateLimitError(key: ThumbnailCooldownKey) {
+    setRateLimitErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  function captureRateLimit(error: unknown, key: ThumbnailCooldownKey): boolean {
+    if (!(error instanceof RateLimitError)) return false;
+
+    setRateLimitErrors((current) => ({ ...current, [key]: error }));
+    void queryClient.invalidateQueries({ queryKey: ["cooldown"] });
+    return true;
+  }
+
+  //* Ten stack query hooks
+
+  const {data , isError, error , isLoading} = useJobThumbnails(jobId ?? "" , isGenerating)
+
+
+  const hasPendingThumbnails = Boolean(data?.thumbnails.some(
+    (thumbnail) => thumbnail.status === "pending" || thumbnail.status === "generating",
+  ));
+  const isTerminalJob = data?.status === "completed" || data?.status === "failed";
+  const isJobInProgress = isGenerating || hasPendingThumbnails || Object.keys(retryingThumbnails).length > 0;
 
   const {mutateAsync : retryFailedThumbnailsAsync} = useRetryFailedThumbnail()
   const {mutateAsync : retryAllFailedThumbnailsAsync} = useRetryAllFailedThumbnails()
 
   const { mutateAsync : deleteThumbnailsAsync} = useDeleteThumbnail()
   const { mutateAsync : deleteAllThumbnailsAsync} = useDeleteAllThumbnails()
- 
+
+
+
   // Handle 404 or query errors from invalid jobId
   useEffect(() => {
     if (isError && error) {
@@ -41,193 +87,366 @@ export default function HomeClient() {
     }
   }, [isError, error]);
 
+
+  
+  //? MAIN FUNCTION
+  // Own the job's single SSE stream here so create, retry, and refresh all use
+  // the same subscription. Keep it open after the last thumbnail event so the
+  // following job-complete event can update the job status in the cache.
+
+  useEffect(() => {
+    if (streamRef.current && streamRef.current.jobId !== jobId) {
+      streamRef.current.source.close();
+      streamRef.current = null;
+    }
+
+    if (!jobId || !data) return;
+
+
+    //* when all thumbnails generation is complete this if runs and close SSE connection
+    if (isTerminalJob) {
+      if (streamRef.current?.jobId === jobId) {
+        streamRef.current.source.close();
+        streamRef.current = null;
+      }
+      return;
+    }
+
+    if (!hasPendingThumbnails || streamRef.current?.jobId === jobId) return;
+
+    //* all above if condition are there to prevent the stream from being opened multiple times
+
+    const source = startThumbnailJobStream({
+      jobId,
+      queryClient,
+      onComplete: () => {
+        setIsGenerating(false);
+        setLoading(false);
+      },
+      onFailed: (streamError) => {
+        setGenerationError(streamError.error);
+        setIsGenerating(false);
+        setLoading(false);
+      },
+      onError: (streamError) => {
+        setGenerationError(streamError.error);
+        setIsGenerating(false);
+        setLoading(false);
+      },
+    });
+
+    streamRef.current = { jobId, source };
+  }, [jobId, data, hasPendingThumbnails, isTerminalJob, queryClient]);
+
+  // Close the connection if this page is removed while the job is still active.
+  useEffect(() => () => {
+    streamRef.current?.source.close();
+    streamRef.current = null;
+  }, []);
+
+
+  // jo fetcher on refresh 
   function handleJobStarted(styles: StyleId[]) {
     setIsGenerating(true);
+    setLoading(true)
     setResultStyles(styles);
     setGenerationError("");
+    sessionStorage.removeItem("jobId");
+    setJobId(null)
   }
 
-  function handleFailerAndSucess(errorMessage?: string)  {
-    if (errorMessage ){
+  function handleJobCreated(createdJobId: string) {
+    sessionStorage.setItem("jobId", createdJobId);
+    setJobId(createdJobId);
+  }
+
+  function handleGenerationError(errorMessage: string) {
     setGenerationError(errorMessage);
-    }
     setIsGenerating(false);
+    setLoading(false)
   }
 
 
-  async function handleDelete(thumbnailId: string, styleId?: string): Promise<void> {
-    if (!thumbnailId || isGenerating || isDeleting) return;
-
-    try {
-      setIsDeleting(true);
-      setGenerationError("");
-
-      await deleteThumbnailsAsync(thumbnailId);
-
-      // Optimistically remove from TanStack Query cache
-      queryClient.setQueryData(["thumbnails", jobId], (old: any) => {
-        if (!old) return old;
-        return {
-          ...old,
-          thumbnails: (old.thumbnails || []).filter((t: any) => t.id !== thumbnailId),
-        };
-      });
-
-      // Remove styleId from resultStyles if tracked
-      if (styleId) {
-        setResultStyles((current) => current.filter((s) => s !== styleId));
-      }
-
-      // If no thumbnails left, clear job session & reset state
-      const current = queryClient.getQueryData<any>(["thumbnails", jobId]);
-      if (!current?.thumbnails || current.thumbnails.length === 0) {
-        sessionStorage.removeItem("jobId");
-        setJobId(null);
-        setResultStyles([]);
-      }
-    } catch (error) {
-      setGenerationError(error instanceof Error ? error.message : "Delete failed");
-    } finally {
-      setIsDeleting(false);
-    }
+  //* delete handlers
+  function handleDelete(thumbnailId: string, styleId?: string): void {
+    if (!thumbnailId || !jobId || isJobInProgress || isDeleting || cooldowns.deleteSingle.isActive) return;
+    setDeleteError("");
+    setPendingDelete({ kind: "single", thumbnailId, styleId, styleName: styleId });
   }
 
-  async function handleDeleteAll(): Promise<void> {
-    if (!jobId || !data?.thumbnails?.length || isGenerating || isDeleting) return;
+  function handleDeleteAll(): void {
+    if (!jobId || !data?.thumbnails?.length || isJobInProgress || isDeleting || cooldowns.deleteAll.isActive) return;
 
     const thumbnailIds = data.thumbnails.map((t) => t.id);
     if (thumbnailIds.length === 0) return;
 
+    setDeleteError("");
+    setPendingDelete({ kind: "all", thumbnailIds });
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const cooldownKey = pendingDelete?.kind === "all" ? "deleteAll" : "deleteSingle";
+    if (!pendingDelete || !jobId || isDeleting || cooldowns[cooldownKey].isActive) return;
+
+    setIsDeleting(true);
+    setDeleteError("");
+    clearRateLimitError(cooldownKey);
+
     try {
-      setIsDeleting(true);
-      setGenerationError("");
+      if (pendingDelete.kind === "single") {
+        await deleteThumbnailsAsync(pendingDelete.thumbnailId);
+        clearThumbnailProgressStart(jobId, pendingDelete.thumbnailId);
 
-      await deleteAllThumbnailsAsync(thumbnailIds);
+        queryClient.setQueryData(["thumbnails", jobId], (old: any) => {
+          if (!old) return old;
+          return {
+            ...old,
+            thumbnails: (old.thumbnails || []).filter(
+              (thumbnail: any) => thumbnail.id !== pendingDelete.thumbnailId,
+            ),
+          };
+        });
 
-      // Clear cache and reset state
-      // queryClient.setQueryData(["thumbnails", jobId], (old: any) => ({
-      //   ...old,
-      //   thumbnails: [],
-      // }));
+        if (pendingDelete.styleId) {
+          setResultStyles((current) =>
+            current.filter((style) => style !== pendingDelete.styleId),
+          );
+        }
 
-      queryClient.removeQueries({ queryKey: ["thumbnails", jobId]  });
+        const current = queryClient.getQueryData<any>(["thumbnails", jobId]);
+        if (!current?.thumbnails?.length) {
+          sessionStorage.removeItem("jobId");
+          setJobId(null);
+          setResultStyles([]);
+        }
 
-      sessionStorage.removeItem("jobId");
-      setJobId(null);
-      setResultStyles([]);
+
+      } else {
+
+        await deleteAllThumbnailsAsync(pendingDelete.thumbnailIds);
+        clearJobThumbnailProgress(jobId);
+        queryClient.removeQueries({ queryKey: ["thumbnails", jobId] });
+        sessionStorage.removeItem("jobId");
+        setJobId(null);
+        setResultStyles([]);
+      }
+
+      setPendingDelete(null);
     } catch (error) {
-      setGenerationError(error instanceof Error ? error.message : "Delete all failed");
+      captureRateLimit(error, cooldownKey);
+      setDeleteError(error instanceof Error ? error.message : "Delete failed");
     } finally {
       setIsDeleting(false);
     }
   }
 
 
-async function handleRetry(styleId: string) :  Promise<void>  {                                                                                                                            
-      const failed = data?.failed?.find((t) => t.style_name === styleId);                                                                                                    
-      if (!failed || !jobId) return;                                                                                                                                         
-                                                                                                                                                                             
-      try {                                                                                                                                                                  
-        setIsGenerating(true);                                                                                                                                               
-                                                                                                                                                                             
-        // Optimistically mark as generating so skeleton shows up                                                                                                            
-        queryClient.setQueryData(["thumbnails", jobId], (old: any) => ({                                                                                                     
-          ...old,                                                                                                                                                            
-          thumbnails: (old?.thumbnails || []).map((t: any) =>                                                                                                                
-            t.id === failed.id ? { ...t, status: "generating", error_message: undefined } : t  // on retry mark the failed thumbnail as generated                                                                               
-          ),                                                                                                                                                                 
-        }));                                                                                                                                                                 
-                                                                                                                                                                             
-        const response = await retryFailedThumbnailsAsync(failed.id);                                                                                                        
-                                                                                                                                                                             
-        startThumbnailJobStream({                                                                                                                                            
-          jobId,                                                                                                                                   
-          queryClient,                                                                                                                                                       
-          onComplete: (res) => {                                                                                                                                             
-            if (res.status === "failed") {                                                                                                                                   
-              handleFailerAndSucess(res.job_error);                                                                          
-            } else {                                                                                                                                                         
-              handleFailerAndSucess();                                                                                                                                       
-            }                                                                                                                                                                
-          },                                                                                                                                                                 
-          onFailed: (err) => handleFailerAndSucess(err.error),                                                                                                               
-          onError: (err) => handleFailerAndSucess(err.error),                                                                                                                
-        });      
-        
-        
-      } catch (error) {                                                                                                                                                      
-        handleFailerAndSucess(error instanceof Error ? error.message : "Retry failed");                                                                                      
-      }                                                                                                                                                                      
-    }         
+//* retry handlers
+async function handleRetry(styleId: string) :  Promise<void>  {
+      const failed = data?.failed?.find((t) => t.style_name === styleId);
+      if (!failed || !jobId || cooldowns.retrySingle.isActive || retryingThumbnails[failed.id] !== undefined) return;
+
+      // Remember when this retry starts so its progress can continue from the same time.
+      const startedAt = Date.now();
+      setRetryError("");
+
+      // Show the shimmer immediately while we wait for the retry API response.
+      setRetryingThumbnails((current) => ({ ...current, [failed.id]: startedAt }));
+
+      try {
+        clearRateLimitError("retrySingle");
+        setGenerationError("");
+
+        const response = await retryFailedThumbnailsAsync(failed.id);
+        const acceptedIds = [response.thumbnail_id];
+
+        // The API accepted the retry. Save its start time to localstorage so a page refresh can resume the percentage.
+        setThumbnailProgressStarts(jobId, Object.fromEntries(acceptedIds.map((id) => [id, startedAt])));
+
+        // The backend stores `pending` first; show it as `generating` in the frontend.
+        queryClient.setQueryData<JobResponse>(["thumbnails", jobId], (old) => old && ({
+          ...old,
+          status: "processing",
+          error_message: null,
+          thumbnails: old.thumbnails.map((thumbnail) => acceptedIds.includes(thumbnail.id)
+            ? { ...thumbnail, status: "generating", error_message: undefined }
+            : thumbnail),
+        }));
+
+
+        //* updating ten stack query catch will change the data which trigger the above useEffect in which the 
+       //* startThumbnailJobStream get called and stream all all the pending / generating thumbnails
+      //? useEffect in which the  startThumbnailJobStream  function is defined get called her
+
+
+        // The cache now keeps the shimmer visible, so remove the temporary local retry entry.
+        setRetryingThumbnails((current) => {
+          const next = { ...current };
+          delete next[failed.id];
+          return next;
+        });
+
+      } catch (error) {
+        // The cache is unchanged, so removing the local entry shows the failed card again.
+        setRetryingThumbnails((current) => {
+          const next = { ...current };
+          delete next[failed.id];
+          return next;
+        });
+
+        if (!captureRateLimit(error, "retrySingle")) {
+          setRetryError(error instanceof Error ? error.message : "Retry failed");
+        }
+      }
+    }
 
 
 async function handleRetryAll() : Promise<void> {
     const failed = data?.failed
-    if(!failed  || !(failed.length > 1) || !jobId ){
+    if(!failed  || !(failed.length > 0) || !jobId || cooldowns.retryAll.isActive ){
       return
     }
+
+
+    // Show the shimmer immediately for every failed thumbnail and give them a shared click time.
+    const startedAt = Date.now();
+    const retryingIds = failed.map((thumbnail) => thumbnail.id);
+
+    setRetryError("");
+    setRetryingThumbnails((current) => ({
+      ...current,
+      ...Object.fromEntries(retryingIds.map((id) => [id, startedAt])),
+    }));
+
+
     try {
-    setIsGenerating(true)
 
-    // Optimistically mark as generating so skeleton shows up                                                                                                            
-    queryClient.setQueryData(["thumbnails", jobId], (old: any) => ({                                                                                                     
-          ...old,                                                                                                                                                            
-          thumbnails : (old?.thumbnails || []).map((t: any) =>                                                                                                                
-            t.job_id == jobId && t.status == 'failed' ? { ...t, status: "generating", error_message: undefined } : t  // on retry mark the failed thumbnail as generated                                                                               
-          ),                                                                                                                                                                 
-        }));                                                                                                                                                                 
-                       
+    clearRateLimitError("retryAll");
+    setGenerationError("");
+
     const response = await retryAllFailedThumbnailsAsync(jobId)
+    const acceptedIds = response.map((item: RetryThumbnailResponse) => item.thumbnail_id);
 
-    startThumbnailJobStream({
-      jobId,
-      queryClient,
-      onComplete : (res) =>{
-        if (data.error_message){
-           handleFailerAndSucess(res.job_error );           
-        }else{
-          setIsGenerating(false)
-        }
-      },
-      onFailed : (error)=> handleFailerAndSucess(error.error),
-      onError : (error) => handleFailerAndSucess(error.error)
-      
-    })
+    // Save the click time only for thumbnails the backend accepted, so their percentages continue smoothly.
+    // when thumbnail are generating we are showing  generation percentage one it thats why we store
+    // each thumbnail with its start time to calculate the exact percentage on when component is re-rendered
+    setThumbnailProgressStarts(jobId, Object.fromEntries(acceptedIds.map((id) => [id, startedAt])));
 
+    // The backend accepted these retries: show them as generating and mark the job as processing.
+    queryClient.setQueryData<JobResponse>(["thumbnails", jobId], (old) => old && ({
+      ...old,
+      status: "processing",
+      error_message: null,
+      thumbnails: old.thumbnails.map((thumbnail) => acceptedIds.includes(thumbnail.id)
+        ? { ...thumbnail, status: "generating", error_message: undefined }
+        : thumbnail),
+    }));
+
+    //* updating ten stack query catch will change the data which trigger the above useEffect in which the 
+    //* startThumbnailJobStream get called and stream all all the pending / generating thumbnails
+    //? useEffect in which the  startThumbnailJobStream  function is defined get called her
+
+    // The cache now owns their generating state, so remove the temporary shimmer entries.
+    setRetryingThumbnails((current) => {
+      const next = { ...current };
+      retryingIds.forEach((id) => delete next[id]);
+      return next;
+    });
     } catch (error) {
-        handleFailerAndSucess(error instanceof Error  ? error.message : "Retry failed")
+
+       setRetryingThumbnails((current) => {
+         const next = { ...current };
+         retryingIds.forEach((id) => delete next[id]);
+         return next;
+       });
+
+       if (!captureRateLimit(error, "retryAll")) {
+        setRetryError(error instanceof Error ? error.message : "Retry failed")
+       }
     }
 
 
-}                                                          
+}
+
+
 
 
   return (
     <main>
-  
+       
       <ThumbnailBuilder
         data={data}
         onJobStarted={handleJobStarted}
-        onJobCreated={setJobId}
-        onFailedOrSucess={handleFailerAndSucess}
-        isGenerating={isGenerating}
+        onJobCreated={handleJobCreated}
+        onGenerationError={handleGenerationError}
+        isGenerating={isJobInProgress}
+        isLoading={loading}
+
       />
 
       {/* Bottom Results Component (Appears when generating or when thumbnails exist) */}
       <ThumbnailResults
         data={data}
-        isGenerating={isGenerating}
+        isGenerating={isJobInProgress}
         isDeleting={isDeleting}
         resultStyles={resultStyles}
-        generationError={generationError}
-
-        onDelete={handleDelete}
-        onDeleteAll={handleDeleteAll}
-        onRetry={handleRetry}
-        onRetryAll={handleRetryAll}
+        retryingThumbnails={retryingThumbnails}
+        errors={{ generation: generationError, retry: retryError }}
+        cooldown={{ cooldowns, showMessage: showCooldownMessage, secondsRemaining: cooldownSecondsRemaining }}
+        actions={{ onDelete: handleDelete, onDeleteAll: handleDeleteAll, onRetry: handleRetry, onRetryAll: handleRetryAll }}
       />
+
+      <ThumbnailDeleteDialog
+        open={pendingDelete !== null}
+        target={pendingDelete}
+        isPending={isDeleting}
+        isCooldownActive={pendingDelete?.kind === "all"
+          ? cooldowns.deleteAll.isActive
+          : cooldowns.deleteSingle.isActive}
+        error={deleteError}
+
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) {
+            setPendingDelete(null);
+            setDeleteError("");
+          }
+        }}
+        onConfirm={() => void confirmDelete()}
+      />
+
+
+
+      {isLoading && <GlobalLoader />}
 
   
     </main>
+
+
+
+
+
   );
 }
+
+
+
+
+
+//         // SSE updates the cache when this thumbnail finishes or fails.
+//         startThumbnailJobStream({
+//           jobId,
+//           queryClient,
+//           onComplete: () => handleGenerationFinished(),
+//           onFailed: (err) => handleGenerationError(err.error),
+//           onError: (err) => handleGenerationError(err.error),
+//         });
+
+
+
+// Start click
+//   → onJobStarted(styles): show generation UI
+//   → create job request
+//   → cache initial job data
+//   → onJobCreated(jobId): select that job store in session storage
+//   → effect sees the cache data it get trigger and call the stream job function
+  

@@ -15,3 +15,44 @@
 
 //     return refreshRequest;
 // }
+
+// agy --conversation=f44c9150-17d6-41dd-8cf3-3caa0ca6a79c
+
+
+
+console.log(Object.fromEntries([["a", 1], ["b", 2], ["c", 3]]))
+
+
+let promise = null
+async function fetch_data(){
+    console.log(promise , "before")
+    if(promise) return promise
+   promise = (async ()=>{
+    try {
+           setTimeout(() => {
+        console.log("fetching data")
+        return "123"
+    },4000)
+    
+    } catch (error) {
+        console.assert.length(error)
+    }finally{
+        promise = null
+    }
+  
+    
+   })()
+
+     console.log(promise , "after")
+   return promise
+}
+
+
+console.log(fetch_data())
+
+
+
+
+
+
+

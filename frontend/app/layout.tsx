@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import TenStackQueryProvider from '@/Provider/Provider'
+import TenStackQueryProvider from '@/providers/Provider'
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

@@ -4,24 +4,32 @@ import { type FormEvent } from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, LoaderCircle, ArrowLeft, Mail, CheckCircle2 } from "lucide-react";
+import { ArrowRight, LoaderCircle, ArrowLeft, LogIn, CheckCircle2 } from "lucide-react";
 import { getRedirectHref } from "@/lib/auth-redirect";
 import { useForgotPassword } from "@/hooks/use-auth";
-
+import CooldownTimer from "@/components/ui/cooldown-timer"
+import { RateLimitError } from "@/lib/rateLimit";
+import { RATE_LIMIT_ACTIONS } from "@/constants";
+import {CooldownTimerState} from "@/types/rateLimit"
+import { useQueryClient } from "@tanstack/react-query";
 export default function ForgotPasswordForm() {
+  const query = useQueryClient()
+    
+  const {mutateAsync: forgotPassword ,isPending: isSubmitting,isError,error,isSuccess} = useForgotPassword();
+
+   //* cooldown timer and rate limiter setup
+  const isRateLimited = error instanceof RateLimitError;
+  const rateLimitError = isRateLimited ? error : null;
+  const [cooldown, setCooldown] = useState<CooldownTimerState>({ isActive: false });
+
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect");
 
   const [email, setEmail] = useState("");
   const [showValidation, setShowValidation] = useState(false);
 
-  const {
-    mutateAsync: forgotPassword,
-    isPending: isSubmitting,
-    isError,
-    error,
-    isSuccess,
-  } = useForgotPassword();
+
+
 
   function getEmailError(): string {
     if (!email.trim()) return "Email is required";
@@ -42,6 +50,9 @@ export default function ForgotPasswordForm() {
         ...(redirect ? { redirect } : {}),
       });
     } catch (err) {
+      if (err instanceof RateLimitError) {
+        query.invalidateQueries({queryKey : ['cooldown']})
+      }
       console.error("Forgot password failed:", err);
     }
   }
@@ -55,12 +66,11 @@ export default function ForgotPasswordForm() {
           </div>
           <h2>Check Your Inbox</h2>
           <p>
-            We&apos;ve sent a password reset link to <strong style={{ color: "#f7f3ec" }}>{email}</strong>. 
-            Check your email and follow the instructions.
+            If an account exists for <strong style={{ color: "#f7f3ec" }}>{email}</strong>, we&apos;ll send a password reset link. Check your inbox and spam folder.
           </p>
           <div className="auth-info-box" style={{ marginTop: 4, textAlign: "left" }}>
-            <Mail aria-hidden="true" />
-            <span>The link will expire in 15 minutes. Check your spam folder if you don&apos;t see it.</span>
+            <LogIn aria-hidden="true" />
+            <span>If you usually sign in with Google, choose <strong>Continue with Google</strong> on the sign-in page instead.</span>
           </div>
           <Link href={getRedirectHref("/login", redirect)} className="auth-submit-button" style={{ marginTop: 8, maxWidth: 260, textDecoration: "none" }}>
             <span className="font-mono">Back to Sign In</span>
@@ -104,7 +114,15 @@ export default function ForgotPasswordForm() {
           )}
         </div>
 
-        {isError && (
+
+        <CooldownTimer
+        action={rateLimitError?.action || RATE_LIMIT_ACTIONS.auth.forgotPasswordVerification }
+        isRateLimited={isRateLimited}
+        retryAfterExpiresAt={rateLimitError?.retryAfterExpiresAt}
+        onCooldownChange={setCooldown}
+        />
+
+        {isError && !isRateLimited && (
           <p className="auth-field-error" role="alert">
             {error instanceof Error && error.message
               ? error.message
@@ -115,7 +133,7 @@ export default function ForgotPasswordForm() {
         <button
           type="submit"
           className="auth-submit-button"
-          disabled={isSubmitting}
+          disabled={isSubmitting || cooldown.isActive}
         >
           <span className="font-mono">
             {isSubmitting ? "Sending link..." : "Send Reset Link"}

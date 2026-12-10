@@ -5,11 +5,11 @@ import { authRoutes, privateRoutes, publicRoutes } from "./routes/routes";
 export const proxy = (request: NextRequest) => {
   const path = request.nextUrl.pathname;
   // FastAPI sets the login cookie with this exact name.
-  const token = request.cookies.get("access_token")?.value;
+  const token = request.cookies.get("refresh_token")?.value;
   const isAuthRoute = authRoutes.includes(path);
 
 
-  console.log(token , isAuthRoute , "RESULT")
+  // console.log(token , isAuthRoute , "RESULT")
 
 
   // Match private pages and their nested paths, such as /dashboard/settings.

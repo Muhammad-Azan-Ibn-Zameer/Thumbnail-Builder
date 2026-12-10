@@ -7,24 +7,25 @@ import {
   ResendEmailVerificationPayload,
   SignupFormData,
   LoginResponse,
+  UserProfile,
   ResetPasswordPayload,
   GoogleAuthPayload
 } from "@/types/auth";
-import { json } from "stream/consumers";
+
 
 
 const AUTH_API = "/api/v1/auth";
 
 
 export async function SignupUser(data: SignupFormData) {
-  return await FETCH_API_METHOD(`register`, AUTH_API  , {
+  return await FETCH_API_METHOD(AUTH_API, `register`, {
     method: "POST",
     body: JSON.stringify(data),
   });
 }
 
 export async function LoginUser(data:LoginFormData) : Promise<LoginResponse> {
-  return await FETCH_API_METHOD<LoginResponse>(`login`, AUTH_API  , {
+  return await FETCH_API_METHOD<LoginResponse>(AUTH_API, `login`, {
     method: "POST",
     body: JSON.stringify(data),
   });
@@ -32,7 +33,7 @@ export async function LoginUser(data:LoginFormData) : Promise<LoginResponse> {
 
 
 export async function EmailVerification(payload: EmailVerificationPayload) {
-  return await FETCH_API_METHOD(`verify-email`, AUTH_API  , {
+  return await FETCH_API_METHOD(AUTH_API, `verify-email`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -40,7 +41,7 @@ export async function EmailVerification(payload: EmailVerificationPayload) {
 
 
 export async function ResendVerificationEmail(payload: ResendEmailVerificationPayload) {
-  return await FETCH_API_METHOD(`resend-email-verification`, AUTH_API  , {
+  return await FETCH_API_METHOD(AUTH_API, `resend-email-verification`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -48,14 +49,14 @@ export async function ResendVerificationEmail(payload: ResendEmailVerificationPa
 
 
 export async function forgotPassword( data : ForgotPasswordFormData) {
-  return await FETCH_API_METHOD('forgot-password-verfication', AUTH_API , {
+  return await FETCH_API_METHOD(AUTH_API, 'forgot-password-verfication', {
     method : "POST",
     body : JSON.stringify(data)
   })
 }
 
 export async function resetPassword(data: ResetPasswordPayload) {
-  return await FETCH_API_METHOD('reset-password', AUTH_API , {
+  return await FETCH_API_METHOD(AUTH_API, 'reset-password', {
     method : "POST",
     body : JSON.stringify(data)
   })
@@ -63,19 +64,25 @@ export async function resetPassword(data: ResetPasswordPayload) {
 
 
 export async function logoutUser(){
-  return await FETCH_API_METHOD('logout', AUTH_API , {
+  return await FETCH_API_METHOD(AUTH_API, 'logout', {
     method : "POST",
   })
 }
 
 
 export async function googleAuth(data : GoogleAuthPayload): Promise<LoginResponse>{
-    return await FETCH_API_METHOD<LoginResponse>('google-auth' , AUTH_API , {
+    return await FETCH_API_METHOD<LoginResponse>(AUTH_API, 'google-auth', {
       method : 'POST',
       body : JSON.stringify(data)
     })
 }
 
+
+export async function me(): Promise<UserProfile>{
+  return FETCH_API_METHOD<UserProfile>(AUTH_API, 'me', {
+    method : "GET",
+  })
+}
 //* helper function for password strength check
 
 export const PASSWORD_REQUIREMENTS = [

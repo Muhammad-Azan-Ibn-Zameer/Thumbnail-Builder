@@ -1,19 +1,21 @@
 import styles from "./thumbnail-skeleton.module.css";
 import { Loader2 } from "lucide-react";
-import {useFauxProgress} from '@/components/ui/use-faux-progress'
+import {useFauxProgress} from '@/components/ui/faux-progress'
 export function ThumbnailSkeleton({
   prompt = "Generating your design...",
   isloading,
+  startedAt,
   duration = 45000
 }: {
   prompt: string;
   isloading : boolean;
+  startedAt: number;
   duration? : number ;
 
 
 }) {
 
-  const progress = useFauxProgress(isloading , duration)
+  const progress = useFauxProgress(isloading, startedAt, duration)
 
   
   return (

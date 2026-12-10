@@ -40,3 +40,10 @@ EMAIL_PROVIDER=os.getenv("EMAIL_PROVIDER" ,"mailtrap")
 #* google clinet id
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID" , None)
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET" , None)
+
+
+#* Redis and rate-limit storage
+REDIS_URL = os.getenv("REDIS_URL")
+IP_MEMORY = REDIS_URL or "memory://"
+
+

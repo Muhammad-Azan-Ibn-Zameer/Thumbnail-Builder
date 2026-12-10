@@ -5,6 +5,10 @@ from typing import Optional
 from fastapi_mail import FastMail, MessageSchema, ConnectionConfig, MessageType 
 from ..core.config import (EMAIL_PROVIDER, MAILTRAP_USERNAME, MAILTRAP_PASSWORD, MAILTRAP_HOST, MAILTRAP_PORT, FRONTEND_URL, GMAIL_USERNAME, GMAIL_PASSWORD)
 
+import logging
+
+
+logger = logging.getLogger(__name__)
 class EmailVerificationService:
 
     if EMAIL_PROVIDER == "mailtrap":
@@ -138,10 +142,12 @@ class EmailVerificationService:
         )
 
         fm = FastMail(__class__.conf)
+        logger.info(f"Sending email verfication to {recipient_email}")
         return await fm.send_message(message)
         
     @staticmethod
     async def reset_password_email(reset_token: str, recipient_email: str, recipient_name: str, redirect : Optional[str] = None):
+        logger.info(f"rest password function called sending emial to {recipient_email}")
         reset_link = f"{FRONTEND_URL}/reset-password?{urlencode({'token': reset_token})}"
         safe_name = escape(recipient_name)
         safe_reset_link = escape(reset_link, quote=True)
@@ -199,6 +205,7 @@ class EmailVerificationService:
         )
 
         fm = FastMail(__class__.conf)
+        logger.info(f"Sending reset password email to {recipient_email}")
         return await fm.send_message(message)
 
 

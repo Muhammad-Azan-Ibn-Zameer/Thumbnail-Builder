@@ -2,6 +2,7 @@ import { useMutation , useQuery } from "@tanstack/react-query";
 import {createJob , get_all_thumbnails , retryAllFailedThumbnails ,retryFailedThumbnail , delete_thumbnail ,batch_delete_thumbnails} from "@/lib/job"
 import {CreateJob, JobQueryData } from "@/types/job"
 import { ThumbnailResponse } from "@/types/thumbnails";
+// import { RateLimitError } from "@/lib/client";
 
 // ten stack query used for testing in this project only !
 
@@ -14,6 +15,7 @@ export function useCreateJob(){
 }
 
 //* fetch thumbails for a job (runs on refresh only)
+// So when jobId exists and isGenerating is false, enabled becomes true; that allows a fetch on a cache miss, while a fresh cache hit is returned without fetching.
 export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
     return useQuery({
         // 1. queryKey: Unique key to store & identify this data in TanStack cache                                              
@@ -23,7 +25,7 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
         queryFn : () => get_all_thumbnails(jobId) ,
         
         // 3. enabled: ONLY run this query if jobId exists (don't fetch if jobId is null/empty)    
-        enabled: !!jobId && !isGenerating,       
+        enabled: !!jobId && !isGenerating,
 
         //4  how long data will remain cached 
         // prevents time-based staleness, but inactive cache data can still be removed after the default gcTime of five minutes.
@@ -41,9 +43,10 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
         retry : 1,
 
       //7 It transforms the data before giving to the component
-      //   │ Yes! Every single time setQueryData is called, select runs before your component gets the data.                                                                          
+      //  Every single time setQueryData is called, select runs before your component gets the data.                                                                          
       select: (data): JobQueryData => ({
       ...data,
+      generating : data?.thumbnails.find((t:ThumbnailResponse) => t.status === "generating") ? true : false,
       ready: data?.thumbnails.filter((t:ThumbnailResponse) => t.status === "generated"),
       failed: data?.thumbnails.filter((t:ThumbnailResponse) => t.status === "failed"),
     }),
@@ -63,6 +66,7 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
 //     { id: "1", status: "generated" },
 //     { id: "2", status: "failed" },
 //     { id: "3", status: "generated" },
+//     { id: "3", status: "generating" },
 //   ],
 // };
 

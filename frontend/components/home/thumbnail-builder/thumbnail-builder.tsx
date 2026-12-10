@@ -14,44 +14,43 @@ import { useUploadHeadshot } from "@/hooks/use-upload-headshot";
 import { useCreateJob } from "@/hooks/use-thumbnail";
 import type { StyleId, ThumbnailBuilderProps } from "@/types/props";
 import { ThumbnailResponse } from "@/types/thumbnails";
-import { startThumbnailJobStream } from "@/lib/thumbnail-job-stream";
+import { CooldownTimerState } from "@/types/rateLimit";
+import { RateLimitError } from "@/lib/rateLimit";
+import CooldownTimer from "@/components/ui/cooldown-timer";
+import { styleOptions ,RATE_LIMIT_ACTIONS} from '@/constants'
+import { setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
+import {useSelector } from "react-redux";
+import { RootState } from "@/redux/store/store";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 
-const styleOptions = [
-  ["bold_dramatic", "Bold & Dramatic", "#f36b45"],
-  ["clean_minimal", "Clean & Minimal", "#61c6c2"],
-  ["vibrant_energetic", "Vibrant & Energetic", "#f2c94c"],
-  ["neon_gaming", "Neon Gaming", "#9b8cff"],
-  ["tech_review", "Tech Review", "#6b9cff"],
-  ["warm_lifestyle", "Warm Lifestyle", "#efaa63"],
-  ["educational_documentary", "Educational Documentary", "#d4d6d8"],
-  ["finance_business", "Finance & Business", "#70c58a"],
-  ["beauty_glam", "Beauty & Glam", "#ee82aa"],
-  ["fitness_sports", "Fitness & Sports", "#f0785d"],
-  ["comedy_reaction", "Comedy Reaction", "#ffce56"],
-  ["travel_adventure", "Travel & Adventure", "#60c4e8"],
-  ["food_cooking", "Food & Cooking", "#e88758"],
-  ["true_crime_mystery", "True Crime Mystery", "#a65f68"],
-  ["motivational_selfhelp", "Motivational", "#e6bd78"],
-  ["music_concert", "Music & Concert", "#d67cf2"],
-  ["retro_vintage", "Retro Vintage", "#c58358"],
-  ["automotive_cars", "Automotive", "#aeb8c7"],
-  ["scifi_fantasy", "Sci-Fi & Fantasy", "#7b9ef7"],
-  ["news_breaking", "News Breaking", "#ef5656"],
-] as const;
 
 export default function ThumbnailBuilder({
   onJobStarted,
   onJobCreated,
-  onFailedOrSucess,
+  onGenerationError,
   isGenerating,
   data,
+  isLoading
 }: ThumbnailBuilderProps) {
-  const queryClient = useQueryClient(); //* for adding thumbnails data to the ten stack query cache
+  const queryClient = useQueryClient(); //* used for adding thumbnails data to the ten stack query cache
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
+  //* TanStack Query mutation hooks
+  const { mutateAsync: uploadHeadshotAsync  } = useUploadHeadshot();
+  const { mutateAsync: createJobAsync } = useCreateJob();
+
+  //* cooldown timer and rate limiter setup
+  const [cooldown, setCooldown] = useState<CooldownTimerState>({ isActive: false });
+  console.log(cooldown.isActive)
+  
+  //* local states
   const fileInputRef = useRef<HTMLInputElement>(null);
   const stylePickerRef = useRef<HTMLDivElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
+  const [existingHeadshotUrl, setExistingHeadshotUrl] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [prompt, setPrompt] = useState("");
 
@@ -60,30 +59,31 @@ export default function ThumbnailBuilder({
   const [showValidation, setShowValidation] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState<StyleId[]>([]);
 
+  
+  const [rateLimitError , setRateLimitError] = useState<RateLimitError | null>(null)
+  const isRateLimited = rateLimitError instanceof RateLimitError;
   //* on full page refresh or when ever the jobData changes
 
-  useEffect(() => {
-    if (!data) {
-      //* if when user select delete all thumbnails and we want to aslo remove the file and prompt and selected styles from the builder
-      setFile(null);
-      setPreviewUrl("");
-      setPrompt("");
-      setSelectedStyles([]);
-      return;
-    };
 
+  //* redux
+  const {isAuthenticated}= useSelector((state : RootState)=> state.auth)
+ 
+
+
+  useEffect(() => {
+    if(data){
     setSelectedStyles(
       data.thumbnails
         .map((thumbnail: ThumbnailResponse) => thumbnail.style_name)
         .filter((style): style is StyleId => Boolean(style)),
     );
     setPrompt(data.user_prompt ?? "");
+    setExistingHeadshotUrl(data.headshot_url ?? "");
     setPreviewUrl(data.headshot_url ?? "");
+  }
   }, [data]);
 
-  // TanStack Query mutation hooks
-  const { mutateAsync: uploadHeadshotAsync } = useUploadHeadshot();
-  const { mutateAsync: createJobAsync } = useCreateJob();
+
 
   useEffect(() => {
     function closeStyleMenu(event: MouseEvent) {
@@ -145,6 +145,7 @@ export default function ThumbnailBuilder({
     if (isGenerating) return;
     event.stopPropagation();
     setFile(null);
+    setExistingHeadshotUrl("");
     setShowValidation(false);
     setPreviewUrl((currentUrl) => {
       if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -175,57 +176,69 @@ export default function ThumbnailBuilder({
 
   //* main function which starts the image generation
   async function handleGenerate() :  Promise<void>  {
-    if (!file || !prompt.trim() || selectedStyles.length === 0) {
+
+    if(!isAuthenticated){
+      const redirect = `${pathname}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
+      const loginParams = new URLSearchParams({ reason: "login-required", redirect });
+      router.push(`/login?${loginParams.toString()}`);
+      return;
+    }
+
+    if ((!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0) {
       setShowValidation(true);
       return;
     }
+    setRateLimitError(null)
     onJobStarted(selectedStyles);
     try {
-      // 1. Upload headshot using TanStack Query mutation
-      const uploadResult = await uploadHeadshotAsync(file);
+      // Reuse the saved headshot after refresh unless the user picked a new file.
+      const headshotUrl = file ? (await uploadHeadshotAsync(file)).headshot_url  : existingHeadshotUrl;
 
-      // 2. Create job using TanStack Query mutation
+      // Create the job with the selected or previously saved headshot.
       const jobResult = await createJobAsync({
         user_prompt: prompt,
-        headshot_url: uploadResult.headshot_url,
+        headshot_url: headshotUrl,
         styles: selectedStyles,
         num_of_thumbnails: selectedStyles.length,
       });
 
-      sessionStorage.setItem("jobId", jobResult.job_id);
-      onJobCreated(jobResult.job_id);
+      const createdJobId = jobResult.id;
+      const startedAt = Date.now();
 
-      // 3. Subscribe to real-time status updates via SSE
-      startThumbnailJobStream(
-        {
-        jobId: jobResult?.job_id,
-        queryClient,
-        
-        onComplete : (data) => {
-          if (data.status === "failed") {
-            onFailedOrSucess(data.job_error);
-          } else {
-            onFailedOrSucess();
-          }
-        },
+      // The API accepted the thumbnail creation. So we Save its start time to localstorage so a page refresh can resume the percentage.
+      setThumbnailProgressStarts(
+        createdJobId,
+        Object.fromEntries(jobResult.thumbnails.map((thumbnail) => [thumbnail.id, startedAt])),
+      );
 
-        onFailed: (error) => {
-          onFailedOrSucess(error.error);
-        },
+      //* reason to add data into the ten stack query cache after job creation
+      //* is to trigger the useEffect hook in which the stream job data function get called
+      //* and start streaming the  for the pending or generating thumbnails
+      //* so rather then calling the stream job data function in mutiple functions we
+      //* put that function in useEffect hook and in every other function we just update the 
+      //* cache data which trigger the useEffect hook hence the stream job data function get called 
+      queryClient.setQueryData(["thumbnails", createdJobId], jobResult);
 
-        onError: (error) => {
-          onFailedOrSucess(error.error);
-        },
-      }
+      onJobCreated(createdJobId);
+      setFile(null);
 
-    );
-
+      //*files setup
+      setExistingHeadshotUrl(jobResult.headshot_url);
+      if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(jobResult.headshot_url);
+      if (fileInputRef.current) fileInputRef.current.value = "";
 
     } catch (err: unknown) {
-      onFailedOrSucess(
+      if(err instanceof RateLimitError){
+       queryClient.invalidateQueries({queryKey : ['cooldown']})
+        setRateLimitError(err)
+      }
+      console.log("ERRR " , err)
+      onGenerationError(
         err instanceof Error ? err.message : "Generation failed",
       );
     }
+
   }
 
   return (
@@ -240,7 +253,7 @@ export default function ThumbnailBuilder({
           <div
             className={`${styles.uploadZone} ${
               isDraggingFile ? styles.dragging : ""
-            } ${showValidation && !file ? "input-invalid" : ""} ${
+            } ${showValidation && !file && !existingHeadshotUrl ? "input-invalid" : ""} ${
               isGenerating ? styles.isDisabled : ""
             }`}
             aria-disabled={isGenerating}
@@ -281,13 +294,12 @@ export default function ThumbnailBuilder({
           <input
             ref={fileInputRef}
             id="headshot"
-            className={styles.visuallyHidden}
+            className={styles.fileInput}
             type="file"
             accept="image/png,image/jpeg,image/webp,image/jpg"
             disabled={isGenerating}
             onChange={handleFileChange}
           />
-          {file && <p className={styles.fileName}>{file.name}</p>}
         </div>
 
         {/* Details Column */}
@@ -401,7 +413,7 @@ export default function ThumbnailBuilder({
             Choose up to 3 styles. Each adds a different creative direction.
           </p>
           {showValidation &&
-            (!file || !prompt.trim() || selectedStyles.length === 0) && (
+            ((!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0) && (
               <p className={`${styles.validationMessage} font-mono`} role="alert">
                 Add a headshot, description, and at least one style to continue.
               </p>
@@ -420,27 +432,41 @@ export default function ThumbnailBuilder({
         className={styles.generateButton}
         type="button"
         aria-disabled={
-          !file || !prompt.trim() || selectedStyles.length === 0 || isGenerating
+          (!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0 || isGenerating
         }
-        disabled={isGenerating}
+        disabled={isGenerating || cooldown.isActive || isLoading}
         onClick={handleGenerate}
       >
+        {/* || isRateLimited */}
         <span className="sparkle " aria-hidden="true">
           ✦
         </span>
 
         <span className="font-mono">
-          {isGenerating
+          {isLoading
             ? "Preparing your thumbnails..."
             : "Generate Thumbnails"}
         </span>
 
-        {isGenerating ? (
+        {isLoading ? (
           <LoaderCircle className="button-loader" aria-hidden="true" />
         ) : (
           <ArrowRight className="button-arrow" aria-hidden="true" />
         )}
       </button>
+
+        <div className=" font-mono text-[#f36b45] text-center mt-4">
+      <CooldownTimer
+      action={[
+        RATE_LIMIT_ACTIONS.thumbnails.uploadHeadshot,
+        RATE_LIMIT_ACTIONS.thumbnails.createJob,
+      ]}
+      isRateLimited={isRateLimited}
+      retryAfterExpiresAt={rateLimitError?.retryAfterExpiresAt}
+      onCooldownChange={setCooldown}
+      />
+      </div>
+      
     </section>
   );
 }

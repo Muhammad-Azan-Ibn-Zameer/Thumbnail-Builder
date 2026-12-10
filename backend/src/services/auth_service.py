@@ -7,7 +7,8 @@ from ..core.security import (
     create_access_token, create_refresh_token,                                       
     generate_verfication_otp, generate_verification_token , generate_reset_password_token     
 )                                                                                    
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+import logging
 from ..core.exceptions import ApplicationException
 from .email_verfication_service import EmailVerificationService
 import hashlib
@@ -21,6 +22,8 @@ from ..db.db import _now
 
 
 from ..core.config import GOOGLE_CLIENT_ID , GOOGLE_CLIENT_SECRET
+
+logger = logging.getLogger(__name__)
 
 class AuthService():
 
@@ -249,13 +252,16 @@ class AuthService():
     @staticmethod
     async def forgot_password_verfication(email : str , redirect : str | None , session : AsyncSession):
 
+        logger.info("Password reset requested; checking whether the account exists")
         user = (await session.exec(select(User).where(User.email == email))).first()
 
         if not user:
+            logger.info("No account matched the password reset request; returning the generic response")
             return "If an  account exists for that email, a password reset link has been sent."
 
 
         if user.auth_provider.lower() == 'google':
+            logger.info("Account uses Google sign-in; password reset email is not sent")
             return "If an account exists for that email, a password reset link has been sent."
         
 
@@ -263,6 +269,7 @@ class AuthService():
         user.reset_password_token = hashed_token 
         user.reset_password_expiry = _now() + timedelta(minutes=5)
 
+        logger.info("Account found; sending password reset email")
         await EmailVerificationService.reset_password_email(raw_token , user.email , user.full_name, redirect=redirect)
 
         await session.commit()

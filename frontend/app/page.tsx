@@ -1,14 +1,21 @@
 import HomeClient from "@/components/home/home-client/home-client";
 import Navbar from "@/components/navbar/Navbar";
 import styles from "@/components/home/home-client/home-client.module.css";
+import GlobalLoader from '@/components/ui/global-loader'
+
 export default function Home() {
-  // useJobThumbnails()
+
   return (
 
 
     <>
+    <main className="relative">
+
+      <nav>
       <Navbar />
-     <main className="studio-shell">
+      </nav>
+
+     <section className="studio-shell">
       <div className="" aria-hidden="true" />
       <header className={styles.studioHeader}>
         <div className="brand-mark" aria-hidden="true">
@@ -24,6 +31,8 @@ export default function Home() {
         </div>
       </header>
       <HomeClient />
+      </section>
+
       </main>
 
     </>
