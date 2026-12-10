@@ -30,7 +30,7 @@ export function refreshAccessToken(): Promise<RefreshResult> {
         })
 
 
-        //* if refresh token is valid then we generate new access token and send it to backend
+        //* if refresh token is valid then we generate new access token and send it to backend the
         if (refreshRequest.ok) return "refreshed"
 
         //* for rate limit error only
@@ -43,11 +43,13 @@ export function refreshAccessToken(): Promise<RefreshResult> {
         const errorData = await refreshRequest.json().catch(()=> null)
 
         //* if refresh token is also expired then we return expired which logout user and send them to login page
-        if (!refreshRequest.ok && refreshRequest.status == 401 && errorData?.name == 'INVALID_REFRESH_TOKEN') { 
-          return 'expired'
-        }
-          
+        if (!refreshRequest.ok && refreshRequest.status == 401 && 
+            ["INVALID_REFRESH_TOKEN", "MISSING_REFRESH_TOKEN"].includes(errorData?.name)) 
+            { return 'expired' }
+
+     
         //* for other unhandled errors
+        console.log("no condition runs " , errorData?.name )
         throw new Error(errorData?.message ?? "Request Failed")
 
       }  finally {
@@ -87,7 +89,7 @@ console.log("User Current page" , returnTo)
 const loginUrl = new URL("/login", window.location.origin);
 
 
-loginUrl.searchParams.set("reason", "session-expired");
+loginUrl.searchParams.set("reason","session-expired");
 loginUrl.searchParams.set("redirect", returnTo);
 
 window.location.replace(`${loginUrl.pathname}${loginUrl.search}`);

@@ -52,7 +52,7 @@ async def verify_email(request: Request, response: Response, verification_data: 
 
 
 @router.post("/login" , response_model=ApiResponse[LoginUserResponse])
-@limiter.limit("10/minute", key_func=get_remote_address)
+@limiter.limit("3/minute", key_func=get_remote_address)
 async def login(request: Request, user_data : UserLoginRequest ,  response: Response , session : AsyncSession = Depends(get_async_session)):
 
     result = await AuthService.login_user(user_data , session)
@@ -107,7 +107,7 @@ async def refresh_access_token(request: Request, response : Response , refresh_t
 # Temporary server or database errors should remain server errors.
     if not refresh_token:
         raise ApplicationException(
-            name="INVALID_REFRESH_TOKEN",
+            name="MISSING_REFRESH_TOKEN",
             message="Refresh token is missing.",
             statusCode=401,
         )

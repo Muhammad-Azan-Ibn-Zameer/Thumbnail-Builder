@@ -44,6 +44,8 @@ limiter = Limiter(
     default_limits=["100/minute"],
     headers_enabled=True,
     storage_uri=IP_MEMORY,  # memory locally, Redis in production
+    strategy="moving-window"
+    
 )
 
 

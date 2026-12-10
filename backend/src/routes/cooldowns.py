@@ -26,7 +26,7 @@ async def get_cooldowns(request: Request) -> ApiResponse[list[CooldownStatus]]:
     identities = [get_rate_limit_key(request), client_ip]
 
     try:#* this function work as a ratelimiter for this end point it allows only 30 request to this endpoint in 60 seconds
-        #* other wise if request as more then 30 with in 60 seconds then ti retunrs the remaning time after which user can request to this endpoint
+        #* other wise if request as more then 30 with in 60 seconds then ti retruns the remaning time after which user can request to this endpoint
         retry_after = await rate_limiter_cooldown_store.check_status_rate_limit(client_ip) 
         if retry_after is not None:
             raise CooldownStatusRateLimitException(retry_after=retry_after)

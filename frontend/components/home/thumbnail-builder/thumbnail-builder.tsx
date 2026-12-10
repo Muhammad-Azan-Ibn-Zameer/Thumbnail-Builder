@@ -19,6 +19,9 @@ import { RateLimitError } from "@/lib/rateLimit";
 import CooldownTimer from "@/components/ui/cooldown-timer";
 import { styleOptions ,RATE_LIMIT_ACTIONS} from '@/constants'
 import { setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
+import {useSelector } from "react-redux";
+import { RootState } from "@/redux/store/store";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 
 
 export default function ThumbnailBuilder({
@@ -30,6 +33,9 @@ export default function ThumbnailBuilder({
   isLoading
 }: ThumbnailBuilderProps) {
   const queryClient = useQueryClient(); //* used for adding thumbnails data to the ten stack query cache
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   //* TanStack Query mutation hooks
   const { mutateAsync: uploadHeadshotAsync  } = useUploadHeadshot();
@@ -57,6 +63,12 @@ export default function ThumbnailBuilder({
   const [rateLimitError , setRateLimitError] = useState<RateLimitError | null>(null)
   const isRateLimited = rateLimitError instanceof RateLimitError;
   //* on full page refresh or when ever the jobData changes
+
+
+  //* redux
+  const {isAuthenticated}= useSelector((state : RootState)=> state.auth)
+ 
+
 
   useEffect(() => {
     if(data){
@@ -164,6 +176,14 @@ export default function ThumbnailBuilder({
 
   //* main function which starts the image generation
   async function handleGenerate() :  Promise<void>  {
+
+    if(!isAuthenticated){
+      const redirect = `${pathname}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
+      const loginParams = new URLSearchParams({ reason: "login-required", redirect });
+      router.push(`/login?${loginParams.toString()}`);
+      return;
+    }
+
     if ((!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0) {
       setShowValidation(true);
       return;
@@ -213,6 +233,7 @@ export default function ThumbnailBuilder({
        queryClient.invalidateQueries({queryKey : ['cooldown']})
         setRateLimitError(err)
       }
+      console.log("ERRR " , err)
       onGenerationError(
         err instanceof Error ? err.message : "Generation failed",
       );

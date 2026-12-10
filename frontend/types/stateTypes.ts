@@ -6,4 +6,4 @@ export type PendingDelete =
 
 
 
-export type RefreshResult = "refreshed" | "expired" ;
+export type RefreshResult = "refreshed" | "expired" | 'missing' ;

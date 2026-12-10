@@ -239,7 +239,7 @@ export default function LoginForm() {
     </div>
 
     <AlertDialog
-      open={reason === "session-expired"}
+      open={reason === "session-expired" || reason === "login-required"}
       onOpenChange={(open) => {
         if (!open) dismissSessionExpiredDialog();
       }}
@@ -249,10 +249,12 @@ export default function LoginForm() {
       >
         <AlertDialogHeader className={styles.sessionExpiredHeader}>
           <AlertDialogTitle className={styles.sessionExpiredTitle}>
-            Your session expired
+            {reason === "session-expired" ? "Your session expired" : "Sign in to continue"}
           </AlertDialogTitle>
           <AlertDialogDescription className={styles.sessionExpiredDescription}>
-            For your security, please sign in again to continue using Thumbnail Builder.
+            {reason === "session-expired"
+              ? "For your security, please sign in again to continue using Thumbnail Builder."
+              : "Sign in or create an account to generate thumbnails."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className={styles.sessionExpiredFooter}>
