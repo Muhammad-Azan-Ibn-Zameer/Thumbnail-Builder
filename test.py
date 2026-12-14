@@ -53,3 +53,10 @@
 
 
 # print(dict(sorted(dicts.items() , key=lambda i : i[1])))
+
+
+#* for caching data on backend
+# A good test is to ask three questions:
+# - is it read often, 
+# - does it change rarely,
+# - is it slow or costly to produce? If the answer to all three is yes, it's a good candidate.

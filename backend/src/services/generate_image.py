@@ -10,11 +10,10 @@ from ..models import Thumbnails , Job , ThumbnailStatus , JobStatus
 from ..constants import STYLES , MAIN_PROMPT 
 
 from ..core.exceptions import ApplicationException , NotFoundException
-import time
 logger = logging.getLogger(__name__)
 
 
-
+#? 3
 #* main function which marks job as completed if all thumbnail are done either generated or either failed
 async def update_job_status_if_done(job_id: str):
   try:  
@@ -51,7 +50,7 @@ async def update_job_status_if_done(job_id: str):
      return {"error" , error}
      
 
-
+#? 2
 #* generate each single thumbnail 
 async def generate_single_thumbnail(thumbnail_id: str, user_prompt: str, headshot_url: str ,) -> dict:                                                                                                         
    logger.info(f"Generating thumbnail of ID : {thumbnail_id}")
@@ -95,6 +94,7 @@ async def generate_single_thumbnail(thumbnail_id: str, user_prompt: str, headsho
          thumbnail = await session.get(Thumbnails , thumbnail_id)
          thumbnail.status =ThumbnailStatus.FAILED.value
          thumbnail.error_message = e.message 
+        
          await session.commit()
 
          await update_job_status_if_done(job_id)
@@ -114,7 +114,7 @@ async def generate_single_thumbnail(thumbnail_id: str, user_prompt: str, headsho
    
 
 
-
+#? 1
 #* create tasks of generate_single_thumbnail based on the no of thumbnail user wants to generate
 async def process_job(job_id : str):
    logger.info(f"Processing job with ID: {job_id}")
