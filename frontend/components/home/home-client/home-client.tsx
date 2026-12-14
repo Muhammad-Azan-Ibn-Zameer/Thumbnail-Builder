@@ -120,15 +120,24 @@ export default function HomeClient() {
       jobId,
       queryClient,
       onComplete: () => {
+        if (streamRef.current?.source === source) {
+          streamRef.current = null;
+        }
         setIsGenerating(false);
         setLoading(false);
       },
       onFailed: (streamError) => {
+        if (streamRef.current?.source === source) {
+          streamRef.current = null;
+        }
         setGenerationError(streamError.error);
         setIsGenerating(false);
         setLoading(false);
       },
       onError: (streamError) => {
+        if (streamRef.current?.source === source) {
+          streamRef.current = null;
+        }
         setGenerationError(streamError.error);
         setIsGenerating(false);
         setLoading(false);
@@ -303,7 +312,7 @@ async function handleRetry(styleId: string) :  Promise<void>  {
 
 async function handleRetryAll() : Promise<void> {
     const failed = data?.failed
-    if(!failed  || !(failed.length > 0) || !jobId || cooldowns.retryAll.isActive ){
+    if(!failed || !(failed.length > 0) || !jobId || isJobInProgress || cooldowns.retryAll.isActive ){
       return
     }
 

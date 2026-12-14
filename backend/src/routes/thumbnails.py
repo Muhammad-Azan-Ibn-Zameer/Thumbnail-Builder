@@ -208,6 +208,7 @@ async def get_thumbnails(request : Request, response: Response, job_id: str, ses
 @limiter.limit("2/minute")
 async def retry_thumbnail_generation(request: Request, response: Response, thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
     logger.info(f"rety thumbnail route hit for thumbnail id : {thumbnail_id}")
+
     thumbnail = (await session.exec(
         select(Thumbnails) # get all thumbnails
         .join(Job) # join each thumbnail with its parent job id
@@ -230,13 +231,16 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
     if not job:
         raise NotFoundException(message="Parent job not found.")
 
+    cache_key = _job_cache_key(job.id, curr_user.id)
+    #? Clear cached snapshot before and after commit so concurrent GETs cannot serve or re-cache stale terminal state.
+    await request.app.state.redis_cache.delete(cache_key)
+
     thumbnail.status = ThumbnailStatus.PENDING
     thumbnail.error_message = None
     job.status = JobStatus.PENDING
     await session.commit()
 
-    #? Remove the complete job snapshot from cache so the next GET sees this retry as pending.
-    await request.app.state.redis_cache.delete(_job_cache_key(job.id, curr_user.id))
+    await request.app.state.redis_cache.delete(cache_key)
 
     #* 2 task created in event loop of uvicorn but run when the function returns 
     asyncio.create_task(generate_single_thumbnail(
@@ -267,7 +271,23 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
 
     if not job:
         raise NotFoundException(message="Job ID not found")
-    
+
+    active_thumbnail = (await session.exec(
+        select(Thumbnails.id)
+        .where(
+            Thumbnails.job_id == job.id,
+            Thumbnails.status.in_([ThumbnailStatus.PENDING, ThumbnailStatus.GENERATING]),
+        )
+        .limit(1)
+    )).first()
+
+    if active_thumbnail:
+        raise ApplicationException(
+            name="ACTIVE_GENERATION_RETRY_CONFLICT",
+            message="Cannot retry all thumbnails while generation is active for this job.",
+            statusCode=409,
+        )
+
     failed_thumbnails = (await session.exec(select(Thumbnails).where(Thumbnails.job_id == job.id , Thumbnails.status == ThumbnailStatus.FAILED))).all()
 
     if not failed_thumbnails:
@@ -282,11 +302,14 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
         thumbnail.error_message = None
         response.append(RetryThumbnailResponse(thumbnail_id=thumbnail.id , job_id=thumbnail.job_id , status=thumbnail.status))
 
+    cache_key = _job_cache_key(job.id, curr_user.id)
+    #? Clear cached snapshot before and after commit so concurrent GETs cannot serve or re-cache stale terminal state.
+    await request.app.state.redis_cache.delete(cache_key)
+
     job.status = JobStatus.PENDING
     await session.commit()
 
-    #? Remove the completed job snapshot from cache before the retried thumbnails start generating.
-    await request.app.state.redis_cache.delete(_job_cache_key(job.id, curr_user.id))
+    await request.app.state.redis_cache.delete(cache_key)
 
     for thumbnail in failed_thumbnails:
         asyncio.create_task(generate_single_thumbnail(
@@ -399,6 +422,7 @@ async def delete_thumbnail(request: Request, thumbnail_id : str , session : Asyn
             )
             .limit(1)
         )).first())
+
     if active_thumbnail:
         raise ApplicationException(
             name="ACTIVE_GENERATION_DELETE_CONFLICT",
@@ -437,7 +461,6 @@ async def delete_thumbnail(request: Request, thumbnail_id : str , session : Asyn
 #* Starlette calls event_generator() ONCE → gets a generator object
 #*  Starlette does `async for chunk in generator:` and sends each chunk to the client
 @router.get("/jobs/{job_id}/stream")
-@limiter.limit("10/minute")
 async def stream_job_status(request:Request , job_id: str , curr_user: User = Depends(get_current_user)):
     logger.info(f"Received Request to Stream Job status for job id {job_id}")
     #* see important notes on SSE connection (backend/src/routes/SSE-Connection-setup-Explaination.md)
@@ -526,3 +549,26 @@ async def stream_job_status(request:Request , job_id: str , curr_user: User = De
 # A retry changes the job and thumbnail rows in the database, then deletes the whole cached job response for that user/job.
 # A GET during the retry reads fresh pending/generating data from the database, but doesn’t cache it.
 # After generation finishes, the next GET reads the terminal job and caches the complete response again.
+
+
+
+#   Suppose Request A (POST /retry/...) and Request B (GET /job/{job_id} from a page refresh) happen at almost the same time:
+
+#   1. Request A deletes cache_key from Redis (Redis is now empty).
+#   2. Request A updates job.status = PENDING in SQLAlchemy and starts await session.commit(). Until commit() finishes, other DB sessions still see the OLD committed data (COMPLETED or FAILED).
+#   3. Request B (GET /job/{job_id}) arrives right during that commit():
+#       • Checks Redis → cache miss (because step 1 deleted it).
+#       • Queries DB → still reads the old COMPLETED/FAILED status.
+#       • In get_thumbnails, because data.status is COMPLETED/FAILED, Request B writes that old stale data back into Redis for 3600 seconds!
+#   4. Request A finishes await session.commit() (DB is now PENDING).
+#   5. If you didn't delete after commit(), Redis is now stuck holding the old snapshot from step 3 for 1 hour, and every future GET /job/{job_id} will serve stale data instead of hitting the DB.
+
+#   Why deleting before AND after commit() works
+
+#   • Before commit(): removes any existing stale cache entry immediately.
+#   • After commit(): wipes out any stale snapshot that a concurrent GET might have re-written during steps 2–3. Once commit() has finished, the DB has PENDING, 
+# and get_thumbnails never caches PENDING/PROCESSING jobs—so Redis stays clean until the retry finishes.
+
+
+
+# > now I have switched to the branch  fix/sse-fetch-auth-refresh confirm it the implement teh new SSE implment what are changes you make in the code add commit onthe top of that wth #?
