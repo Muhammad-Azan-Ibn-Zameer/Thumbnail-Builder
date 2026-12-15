@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import type { RootState } from "@/redux/store/store";
+import { getActiveJob } from "@/lib/job";
 import ThumbnailBuilder from "../thumbnail-builder/thumbnail-builder";
 import ThumbnailResults from "../thumbnail-results/thumbnail-results";
 import type { StyleId } from "@/types/props";
@@ -25,6 +28,9 @@ export default function HomeClient() {
 
   const queryClient = useQueryClient()
   const streamRef = useRef<{ jobId: string; source: EventSource } | null>(null);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const hasCheckedActiveJobRef = useRef(false);
+  const activeRecoveryAbortRef = useRef<AbortController | null>(null);
 
   //* local states
   const [isGenerating, setIsGenerating] = useState(false);
@@ -88,7 +94,6 @@ export default function HomeClient() {
   }, [isError, error]);
 
 
-  
   //? MAIN FUNCTION
   // Own the job's single SSE stream here so create, retry, and refresh all use
   // the same subscription. Keep it open after the last thumbnail event so the
@@ -154,8 +159,67 @@ export default function HomeClient() {
   }, []);
 
 
+  //? Recover an in-flight backend job on mount when a refresh clears memory before sessionStorage stores jobId.
+  useEffect(() => {
+    if (!isAuthenticated || jobId || isGenerating || hasCheckedActiveJobRef.current) {
+      return;
+    }
+
+    const controller = new AbortController();
+    activeRecoveryAbortRef.current = controller;
+
+    void (async () => {
+      try {
+        //* why we pass signal see in cleanup function
+        const activeJob = await getActiveJob(controller.signal);
+        if (controller.signal.aborted || !activeJob) return;
+
+        queryClient.setQueryData(["thumbnails", activeJob.id], activeJob);
+        sessionStorage.setItem("jobId", activeJob.id);
+        setJobId(activeJob.id);
+
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+          return;
+        }
+        //? Best-effort recovery: keep mount non-blocking if checking active jobs fails.
+        console.warn("Failed to recover active job:", err);
+        
+      } finally {
+        //? Mark recovery complete only when not aborted (allows StrictMode remounts to complete).
+        if (!controller.signal.aborted) {
+          hasCheckedActiveJobRef.current = true;
+        }
+        if (activeRecoveryAbortRef.current === controller) {
+          activeRecoveryAbortRef.current = null;
+        }
+      }
+    })();
+
+    return () => {
+    //* 1. aborted (boolean) — starts as false, and flips to true the instant controller.abort() is called.
+    //* so when user leave this page the cleanup function calls controller.abort() which filps the aborted boolean
+    //* to True so during this if a controller.abort() fires while the HTTP request is still in flight, the browser immediately
+    //* cancels the request and rejects the fetch() promise with an AbortError.
+
+
+    //* 2 Separating controller from controller.signal,  means the API which have this signal can listen for the cancellations
+    //* while the useEffect above holds controller and decides when to call .abort()
+      controller.abort(); 
+      if (activeRecoveryAbortRef.current === controller) {
+        activeRecoveryAbortRef.current = null;
+      }
+    };
+  }, [isAuthenticated, jobId, isGenerating, queryClient]);
+
+
   // jo fetcher on refresh 
   function handleJobStarted(styles: StyleId[]) {
+    //? Cancel any in-flight mount recovery so it cannot overwrite a newly started generation.
+    activeRecoveryAbortRef.current?.abort();
+    hasCheckedActiveJobRef.current = true;
+
+
     setIsGenerating(true);
     setLoading(true)
     setResultStyles(styles);
@@ -266,7 +330,12 @@ async function handleRetry(styleId: string) :  Promise<void>  {
         clearRateLimitError("retrySingle");
         setGenerationError("");
 
-        const response = await retryFailedThumbnailsAsync(failed.id);
+        //? Attach a fresh per-click Idempotency-Key so retries or 401 refresh replays do not duplicate tasks.
+        const idempotencyKey = crypto.randomUUID();
+        const response = await retryFailedThumbnailsAsync({
+          thumbnailId: failed.id,
+          idempotencyKey,
+        });
         const acceptedIds = [response.thumbnail_id];
 
         // The API accepted the retry. Save its start time to localstorage so a page refresh can resume the percentage.
@@ -333,7 +402,12 @@ async function handleRetryAll() : Promise<void> {
     clearRateLimitError("retryAll");
     setGenerationError("");
 
-    const response = await retryAllFailedThumbnailsAsync(jobId)
+    //? Attach a fresh per-click Idempotency-Key so batch retries do not queue duplicate tasks.
+    const idempotencyKey = crypto.randomUUID();
+    const response = await retryAllFailedThumbnailsAsync({
+      jobId,
+      idempotencyKey,
+    })
     const acceptedIds = response.map((item: RetryThumbnailResponse) => item.thumbnail_id);
 
     // Save the click time only for thumbnails the backend accepted, so their percentages continue smoothly.

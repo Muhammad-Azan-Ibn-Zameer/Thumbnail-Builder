@@ -1,5 +1,5 @@
 import { useMutation , useQuery } from "@tanstack/react-query";
-import {createJob , get_all_thumbnails , retryAllFailedThumbnails ,retryFailedThumbnail , delete_thumbnail ,batch_delete_thumbnails} from "@/lib/job"
+import {createJob , get_all_thumbnails , retryAllFailedThumbnails ,retryFailedThumbnail , delete_thumbnail ,batch_delete_thumbnails , getActiveJob} from "@/lib/job"
 import {CreateJob, JobQueryData } from "@/types/job"
 import { ThumbnailResponse } from "@/types/thumbnails";
 // import { RateLimitError } from "@/lib/client";
@@ -9,10 +9,15 @@ import { ThumbnailResponse } from "@/types/thumbnails";
 //* create thumbnail as job
 export function useCreateJob(){
    return useMutation({
-         mutationFn : (data : CreateJob) => createJob(data)
+         //? Accept either CreateJob or { data, idempotencyKey } so callers can attach per-click idempotency keys.
+         mutationFn : (input : CreateJob | { data : CreateJob; idempotencyKey?: string }) =>
+           "data" in input ? createJob(input.data, input.idempotencyKey) : createJob(input)
     })
   
 }
+
+
+
 
 //* fetch thumbails for a job (runs on refresh only)
 // So when jobId exists and isGenerating is false, enabled becomes true; that allows a fetch on a cache miss, while a fresh cache hit is returned without fetching.
@@ -89,19 +94,54 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
 // }
 
 
+//* not using this hook for calling getActiveJob function API
+//? #? Why HomeClient calls getActiveJob(controller.signal) in useEffect instead of useGetActiveJob:
+//? 1. jobId is unknown until GET /jobs/active responds, so useQuery would cache under ['thumbnails', 'Active']
+//? instead of ['thumbnails', activeJob.id] (jobId) is the key read by useJobThumbnails to add data in cache and by SSE/retry/delete.
+//? to update the data in cache so hence using useGetActiveJob: and storing data in ['thumbnails', 'Active'] bcz we have no jobID
+//? cause unnecessery over head and cache data
+ 
+// export function useGetActiveJob({enabled , signal} : {enabled : boolean}){
+//   useQuery({
+//     queryKey : ['thumbnails' , 'Active'],
+
+//     queryFn : () => getActiveJob(signal),
+
+//     enabled,
+
+//     staleTime : Infinity,
+
+//     gcTime: 0,
+        
+//     refetchOnWindowFocus: false,
+        
+//     refetchOnReconnect: false,
+       
+//     retry: 1,
+
+//   })
+// }
 
 
 //* retry generations for failed thumbnails
 
 export function useRetryFailedThumbnail(){
   return useMutation({
-    mutationFn : (thumbnail_id:string) => retryFailedThumbnail(thumbnail_id)
+    //? Forward optional Idempotency-Key so single-thumbnail retry replays do not duplicate tasks.
+    mutationFn : (input: string | { thumbnailId: string; idempotencyKey?: string }) =>
+      typeof input === "string"
+        ? retryFailedThumbnail(input)
+        : retryFailedThumbnail(input.thumbnailId, input.idempotencyKey)
   })
 }
 
 export function useRetryAllFailedThumbnails(){
   return useMutation({
-    mutationFn : (job_id:string) => retryAllFailedThumbnails(job_id)
+    //? Forward optional Idempotency-Key so batch retries do not duplicate tasks.
+    mutationFn : (input: string | { jobId: string; idempotencyKey?: string }) =>
+      typeof input === "string"
+        ? retryAllFailedThumbnails(input)
+        : retryAllFailedThumbnails(input.jobId, input.idempotencyKey)
   })
 
 }

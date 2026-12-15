@@ -6,19 +6,26 @@ import type { UploadHeadshotResponse } from "@/types/upload";
 
 const THUMBNAILS_API = "/api/v1/thumbnails";
 
-export async function uploadHeadshot(file: File): Promise<UploadHeadshotResponse> {
+//? Attach Idempotency-Key header only when provided so existing callers without keys stay compatible.
+function idempotencyHeaders(idempotencyKey?: string): HeadersInit | undefined {
+    return idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined;
+}
+
+export async function uploadHeadshot(file: File, idempotencyKey?: string): Promise<UploadHeadshotResponse> {
     const form = new FormData();
     form.append("file", file);
     return FETCH_API_METHOD<UploadHeadshotResponse>(THUMBNAILS_API, "/upload-headshot", {
         method: "POST",
+        headers: idempotencyHeaders(idempotencyKey),
         body: form,
     });
 }
 
 // createjob -> call backend to create all thumbnails (which lies in that job)
-export async function createJob(data:CreateJob): Promise<JobResponse>{
+export async function createJob(data:CreateJob, idempotencyKey?: string): Promise<JobResponse>{
     return await FETCH_API_METHOD<JobResponse>(THUMBNAILS_API, "/job", {
     method : 'POST',
+    headers: idempotencyHeaders(idempotencyKey),
     body : JSON.stringify(data)
     } )
 }
@@ -31,18 +38,28 @@ export async function get_all_thumbnails(job_id : string){
     })
 }
 
+//? Recover an in-flight job on mount when sessionStorage lacks jobId after a refresh mid-handleGenerate.
+export async function getActiveJob(signal?: AbortSignal): Promise<JobResponse | null> {
+    return await FETCH_API_METHOD<JobResponse | null>(THUMBNAILS_API, "/jobs/active", {
+        method: "GET",
+        signal,
+    });
+}
+
 
 //retry single failed thumbnails
-export async function retryFailedThumbnail(thumbnailId: string) {
+export async function retryFailedThumbnail(thumbnailId: string, idempotencyKey?: string) {
     return await FETCH_API_METHOD<RetryThumbnailResponse>(THUMBNAILS_API, `/retry/thumbnail/${thumbnailId}`, {
         method: 'POST',
+        headers: idempotencyHeaders(idempotencyKey),
     });
 }
 
 //retry All failed thumbnails
-export async function retryAllFailedThumbnails(jobId: string): Promise<RetryThumbnailResponse[]> {
+export async function retryAllFailedThumbnails(jobId: string, idempotencyKey?: string): Promise<RetryThumbnailResponse[]> {
     return await FETCH_API_METHOD<RetryThumbnailResponse[]>(THUMBNAILS_API, `/retry/job/${jobId}`, {
         method: 'POST',
+        headers: idempotencyHeaders(idempotencyKey),
     });
 }
 

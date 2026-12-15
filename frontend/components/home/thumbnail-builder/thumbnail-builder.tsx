@@ -190,16 +190,35 @@ export default function ThumbnailBuilder({
     }
     setRateLimitError(null)
     onJobStarted(selectedStyles);
+
+    //? Use fresh per-click Idempotency-Key values so retries or 401 refresh replays never duplicate uploads or jobs.
+    const uploadKey = file ? crypto.randomUUID() : undefined;
+    const createJobKey = crypto.randomUUID();
+    
     try {
       // Reuse the saved headshot after refresh unless the user picked a new file.
-      const headshotUrl = file ? (await uploadHeadshotAsync(file)).headshot_url  : existingHeadshotUrl;
+      const headshotUrl = file
+        ? (await uploadHeadshotAsync({ file, idempotencyKey: uploadKey })).headshot_url
+        : existingHeadshotUrl;
+
+      //? Promote uploaded URL immediately so if createJob fails later, retrying won't re-upload the same file.
+      if (file) {
+        setFile(null);
+        setExistingHeadshotUrl(headshotUrl);
+        if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(headshotUrl);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
 
       // Create the job with the selected or previously saved headshot.
       const jobResult = await createJobAsync({
-        user_prompt: prompt,
-        headshot_url: headshotUrl,
-        styles: selectedStyles,
-        num_of_thumbnails: selectedStyles.length,
+        data: {
+          user_prompt: prompt,
+          headshot_url: headshotUrl,
+          styles: selectedStyles,
+          num_of_thumbnails: selectedStyles.length,
+        },
+        idempotencyKey: createJobKey,
       });
 
       const createdJobId = jobResult.id;
@@ -220,13 +239,6 @@ export default function ThumbnailBuilder({
       queryClient.setQueryData(["thumbnails", createdJobId], jobResult);
 
       onJobCreated(createdJobId);
-      setFile(null);
-
-      //*files setup
-      setExistingHeadshotUrl(jobResult.headshot_url);
-      if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(jobResult.headshot_url);
-      if (fileInputRef.current) fileInputRef.current.value = "";
 
     } catch (err: unknown) {
       if(err instanceof RateLimitError){

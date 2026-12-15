@@ -6,9 +6,18 @@ import { uploadHeadshot } from '@/lib/job'
 
 export function useUploadHeadshot() {
   return useMutation({
-    mutationFn: (file: File) => uploadHeadshot(file),
+    //? Accept either a plain File or { file, idempotencyKey } to forward Idempotency-Key headers cleanly.
+    mutationFn: (input: File | { file: File; idempotencyKey?: string }) =>
+      input instanceof File
+        ? uploadHeadshot(input)
+        : uploadHeadshot(input.file, input.idempotencyKey),
   })
 }
+
+
+
+
+
 
 
 
