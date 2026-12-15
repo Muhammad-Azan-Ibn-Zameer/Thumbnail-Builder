@@ -56,3 +56,11 @@ console.log(fetch_data())
 
 
 
+
+
+// The flow is:
+
+// Before calling the API, the frontend creates a key and saves it, with the request data, in sessionStorage.
+// The backend records the key before starting the work.
+// If the user refreshes, the frontend sends the same key again.
+// The backend returns the saved result if it's finished, or says "still processing". It doesn't start over.
