@@ -164,7 +164,8 @@ async def generate_thumbnail(
         )
         #? Cache committed  stored job snapshot in redis under the idempotency key before launching the background worker.
         await idem.complete(status_code=200, body=api_resp.model_dump(mode="json"), response=response)
-
+        logger.warning("Sleeping for 5 seconds")
+        await asyncio.sleep(10)
         # await asyncio.create_task(process_job(job.id)) # THIS IS BLOCKING CODE  # this way we only return the response to the user when all the thumbnails are generated and uploaded successfully. which is not a good idea because it will take a long time to generate the thumbnails and the user will have to wait for the response.
         asyncio.create_task(process_job(job.id)) # schedule task on event loop  # this way we return the response to the user immediately and the thumbnails will be generated and uploaded in the background. which is a good idea because it will not block the user and the user can continue to use the app while the thumbnails are being generated.
 
@@ -211,6 +212,8 @@ async def get_active_job(
     session: AsyncSession = Depends(get_async_session),
     curr_user: User = Depends(get_current_user),
 ):
+
+    logger.info("Get active job function get called")
     active_job = (await session.exec(
         select(Job)
         .where(

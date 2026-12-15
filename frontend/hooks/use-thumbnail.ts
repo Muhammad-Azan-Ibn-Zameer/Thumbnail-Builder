@@ -97,9 +97,9 @@ export function useJobThumbnails(jobId:string , isGenerating : boolean = true){
 //* not using this hook for calling getActiveJob function API
 //? #? Why HomeClient calls getActiveJob(controller.signal) in useEffect instead of useGetActiveJob:
 //? 1. jobId is unknown until GET /jobs/active responds, so useQuery would cache under ['thumbnails', 'Active']
-//? instead of ['thumbnails', activeJob.id] (jobId) is the key read by useJobThumbnails to add data in cache and by SSE/retry/delete.
-//? to update the data in cache so hence using useGetActiveJob: and storing data in ['thumbnails', 'Active'] bcz we have no jobID
-//? cause unnecessery over head and cache data
+//?    instead of ['thumbnails', activeJob.id] (the key read by useJobThumbnails and updated by SSE/retry/delete).
+//?    Keeping a separate ['thumbnails', 'Active'] entry duplicates cache data and causes skeleton/rendering issues
+//?    until the data is copied into ['thumbnails', activeJob.id].
  
 // export function useGetActiveJob({enabled , signal} : {enabled : boolean}){
 //   useQuery({

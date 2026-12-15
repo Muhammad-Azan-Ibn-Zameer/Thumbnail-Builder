@@ -20,6 +20,7 @@ import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailPro
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
 import {PendingDelete} from '@/types/stateTypes'
 import GlobalLoader from "@/components/ui/global-loader";
+import { acceleratedValues } from "framer-motion";
 /**
  * HomeClient component - Main client-side component for thumbnail generation workflow
  * Handles state management for thumbnail generation, deletion, and retry operations
@@ -47,6 +48,8 @@ export default function HomeClient() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [deleteError, setDeleteError] = useState("");
+
+  const [activeJobLoader , setActiveJobLoade] = useState<boolean>(false)
 
 
   //* rate limiter setup for thumbnail result components (delete , edit , etc buttons)
@@ -170,6 +173,8 @@ export default function HomeClient() {
 
     void (async () => {
       try {
+        // setIsGenerating(true)
+        setActiveJobLoade(true)
         //* why we pass signal see in cleanup function
         const activeJob = await getActiveJob(controller.signal);
         if (controller.signal.aborted || !activeJob) return;
@@ -187,12 +192,17 @@ export default function HomeClient() {
         
       } finally {
         //? Mark recovery complete only when not aborted (allows StrictMode remounts to complete).
-        if (!controller.signal.aborted) {
+        const isCurrentRecovery = activeRecoveryAbortRef.current
+
+        if (!controller.signal.aborted && isCurrentRecovery) {
           hasCheckedActiveJobRef.current = true;
         }
-        if (activeRecoveryAbortRef.current === controller) {
+        if (isCurrentRecovery === controller) {
           activeRecoveryAbortRef.current = null;
+           setActiveJobLoade(false)
         }
+
+        
       }
     })();
 
@@ -499,7 +509,7 @@ async function handleRetryAll() : Promise<void> {
 
 
 
-      {isLoading && <GlobalLoader />}
+      {(isLoading || activeJobLoader) && <GlobalLoader />}
 
   
     </main>

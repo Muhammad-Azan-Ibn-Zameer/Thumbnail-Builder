@@ -135,6 +135,7 @@ async def begin_idempotency(
     - Raises 400 (bad key), 409 (in_progress), 422 (payload mismatch), or 503 (Redis unavailable).
     """
     raw_key = request.headers.get("Idempotency-Key")
+    logger.info(f"Received Idempotency key : {raw_key}")
     if raw_key is None:
         return IdempotencySession(enabled=False)
 
