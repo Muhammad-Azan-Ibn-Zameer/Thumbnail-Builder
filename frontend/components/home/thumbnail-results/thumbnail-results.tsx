@@ -3,12 +3,13 @@ import { ArrowUpRight, RotateCcw, Trash2, AlertCircle } from "lucide-react";
 import styles from "./thumbnail-results.module.css";
 import { ThumbnailSkeleton } from "../../ui/thumbnail-skeleton/thumbnail-skeleton";
 import {  ThumbnailResponse} from "@/types/thumbnails";
-import { getThumbnailProgressStart } from "@/lib/thumbnail-progress";
+import { getThumbnailProgressStart, parseUtcTimestamp } from "@/lib/thumbnail-progress";
 export default function ThumbnailResults({
   data,
   isGenerating,
   isDeleting = false,
   resultStyles,
+  generationStartedAt,
   errors,
   retryingThumbnails = {},
   cooldown,
@@ -141,6 +142,7 @@ export default function ThumbnailResults({
                   </article>
                 );
               }
+              
               //* only for retry and retry all
               //* if there are thumbnails in the local state show immediate skeleton for them
               //* and skip failed thumbnail UI for them
@@ -213,14 +215,16 @@ export default function ThumbnailResults({
               //* ans for each thumbnail we get its progressStart time from the session storage which help use to calculate
               //* its current progress
               //* 
+              //? #? Keep key=styleId so arriving thumbnail data updates the existing skeleton in-place instead of remounting at 0%.
               return (
-                <div className={styles.thumbnailResultSlot} key={thumbnail?.id || styleId}>
+                <div className={styles.thumbnailResultSlot} key={styleId}>
                   <ThumbnailSkeleton
                     prompt={friendlyStyleName}
                     isloading={isGenerating}
+                    //? #? Fall back to generationStartedAt (or UTC created_at) so initial /job responses do not reset progress to 1%.
                     startedAt={thumbnail
-                      ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? Date.parse(thumbnail.created_at)
-                      : Date.now()}
+                      ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? parseUtcTimestamp(thumbnail.created_at)
+                      : (generationStartedAt ?? Date.now())}
                     duration={45000}
                   />
                 </div>

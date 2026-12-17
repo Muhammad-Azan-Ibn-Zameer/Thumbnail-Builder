@@ -10,13 +10,16 @@ export function useFauxProgress(isLoading: boolean, startedAt: number, expectedD
       return;
     }
 
-    setProgress(0);
-    const interval = setInterval(() => { 
+    //? #? Compute progress immediately on mount/update so elapsed startedAt never flashes 0% before the first tick.
+    const updateProgress = () => {
       const elapsed = Math.max(0, Date.now() - startedAt);
       const ceiling = 99;
       const pct = ceiling * (1 - Math.exp(-elapsed / expectedDurationMs));
       setProgress(Math.min(pct, ceiling));
-    }, 100);
+    };
+
+    updateProgress();
+    const interval = setInterval(updateProgress, 100);
 
     return () => clearInterval(interval);
 
