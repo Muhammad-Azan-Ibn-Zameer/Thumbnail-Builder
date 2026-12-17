@@ -37,3 +37,10 @@ export function clearThumbnailProgressStart(jobId: string, thumbnailId: string):
 export function clearJobThumbnailProgress(jobId: string): void {
   if (typeof window !== "undefined") sessionStorage.removeItem(storageKey(jobId));
 }
+
+//? #? Parse naive ISO timestamps from the backend as UTC so fallback progress never shifts by local timezone offset.
+export function parseUtcTimestamp(timestamp: string): number {
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp);
+  const parsed = Date.parse(hasTimezone ? timestamp : `${timestamp}Z`);
+  return Number.isNaN(parsed) ? Date.now() : parsed;
+}

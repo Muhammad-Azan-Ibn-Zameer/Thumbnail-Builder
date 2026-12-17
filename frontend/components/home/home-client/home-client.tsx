@@ -16,7 +16,7 @@ import { RateLimitError } from "@/lib/rateLimit";
 import type { ThumbnailCooldownKey, ThumbnailRateLimitErrors } from "@/types/props";
 import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
 import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
-import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
+import { clearJobThumbnailProgress, clearThumbnailProgressStart, getThumbnailProgressStart, parseUtcTimestamp, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
 import {PendingDelete} from '@/types/stateTypes'
 import GlobalLoader from "@/components/ui/global-loader";
@@ -35,6 +35,7 @@ export default function HomeClient() {
 
   //* local states
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [resultStyles, setResultStyles] = useState<StyleId[]>([]);
   const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId")  : null );
   // "c3a284b2-4144-4562-a811-ab6c1599bf51" 
@@ -131,6 +132,7 @@ export default function HomeClient() {
         if (streamRef.current?.source === source) {
           streamRef.current = null;
         }
+        setGenerationStartedAt(null);
         setIsGenerating(false);
         setLoading(false);
       },
@@ -138,6 +140,7 @@ export default function HomeClient() {
         if (streamRef.current?.source === source) {
           streamRef.current = null;
         }
+        setGenerationStartedAt(null);
         setGenerationError(streamError.error);
         setIsGenerating(false);
         setLoading(false);
@@ -146,6 +149,7 @@ export default function HomeClient() {
         if (streamRef.current?.source === source) {
           streamRef.current = null;
         }
+        setGenerationStartedAt(null);
         setGenerationError(streamError.error);
         setIsGenerating(false);
         setLoading(false);
@@ -179,9 +183,13 @@ export default function HomeClient() {
         const activeJob = await getActiveJob(controller.signal);
         if (controller.signal.aborted || !activeJob) return;
 
-        queryClient.setQueryData(["thumbnails", activeJob.id], activeJob);
-        sessionStorage.setItem("jobId", activeJob.id);
-        setJobId(activeJob.id);
+        
+      const createdJobId = activeJob.id;
+        queryClient.setQueryData(["thumbnails", createdJobId], activeJob);
+        sessionStorage.setItem("jobId", createdJobId);
+        setJobId(createdJobId);
+
+
 
       } catch (err: unknown) {
         if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
@@ -224,12 +232,13 @@ export default function HomeClient() {
 
 
   // jo fetcher on refresh 
-  function handleJobStarted(styles: StyleId[]) {
+  function handleJobStarted(styles: StyleId[], startedAt = Date.now()) {
     //? Cancel any in-flight mount recovery so it cannot overwrite a newly started generation.
     activeRecoveryAbortRef.current?.abort();
     hasCheckedActiveJobRef.current = true;
 
 
+    setGenerationStartedAt(startedAt);
     setIsGenerating(true);
     setLoading(true)
     setResultStyles(styles);
@@ -239,11 +248,13 @@ export default function HomeClient() {
   }
 
   function handleJobCreated(createdJobId: string) {
+    setGenerationStartedAt(null);
     sessionStorage.setItem("jobId", createdJobId);
     setJobId(createdJobId);
   }
 
   function handleGenerationError(errorMessage: string) {
+    setGenerationStartedAt(null);
     setGenerationError(errorMessage);
     setIsGenerating(false);
     setLoading(false)
@@ -483,6 +494,7 @@ async function handleRetryAll() : Promise<void> {
         isGenerating={isJobInProgress}
         isDeleting={isDeleting}
         resultStyles={resultStyles}
+        generationStartedAt={generationStartedAt}
         retryingThumbnails={retryingThumbnails}
         errors={{ generation: generationError, retry: retryError }}
         cooldown={{ cooldowns, showMessage: showCooldownMessage, secondsRemaining: cooldownSecondsRemaining }}

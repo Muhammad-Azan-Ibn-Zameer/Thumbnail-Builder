@@ -189,7 +189,9 @@ export default function ThumbnailBuilder({
       return;
     }
     setRateLimitError(null)
-    onJobStarted(selectedStyles);
+    //? #? Capture one click-time start timestamp so pre-/job and post-/job skeletons share the same progress timeline.
+    const generationStartedAt = Date.now();
+    onJobStarted(selectedStyles, generationStartedAt);
 
     //? Use fresh per-click Idempotency-Key values so retries or 401 refresh replays never duplicate uploads or jobs.
     const uploadKey = file ? crypto.randomUUID() : undefined;
@@ -222,13 +224,13 @@ export default function ThumbnailBuilder({
       });
 
       const createdJobId = jobResult.id;
-      const startedAt = Date.now();
 
-      // The API accepted the thumbnail creation. So we Save its start time to localstorage so a page refresh can resume the percentage.
+      // The API accepted the thumbnail creation. So we Save its click-time start time to sessionStorage so progress continues seamlessly without resetting.
       setThumbnailProgressStarts(
         createdJobId,
-        Object.fromEntries(jobResult.thumbnails.map((thumbnail) => [thumbnail.id, startedAt])),
+        Object.fromEntries(jobResult.thumbnails.map((thumbnail) => [thumbnail.id, generationStartedAt])),
       );
+
 
       //* reason to add data into the ten stack query cache after job creation
       //* is to trigger the useEffect hook in which the stream job data function get called
@@ -237,18 +239,20 @@ export default function ThumbnailBuilder({
       //* put that function in useEffect hook and in every other function we just update the 
       //* cache data which trigger the useEffect hook hence the stream job data function get called 
       queryClient.setQueryData(["thumbnails", createdJobId], jobResult);
-
       onJobCreated(createdJobId);
 
     } catch (err: unknown) {
+
       if(err instanceof RateLimitError){
        queryClient.invalidateQueries({queryKey : ['cooldown']})
         setRateLimitError(err)
       }
+
       console.log("ERRR " , err)
       onGenerationError(
         err instanceof Error ? err.message : "Generation failed",
       );
+
     }
 
   }

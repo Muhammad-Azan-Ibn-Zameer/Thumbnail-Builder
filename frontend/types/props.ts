@@ -32,7 +32,7 @@ export type StyleId =
 
 
 export interface ThumbnailBuilderProps {
-  onJobStarted: (styles: StyleId[]) => void;
+  onJobStarted: (styles: StyleId[], startedAt: number) => void;
   onJobCreated: (jobId: string) => void;
   onGenerationError: (error: string) => void;
   isGenerating: boolean;
@@ -46,6 +46,8 @@ export interface ThumbnailResultsProps {
   isGenerating: boolean;
   isDeleting?: boolean;
   resultStyles: StyleId[];
+  //? #? Keeps initial skeleton start timestamp stable until /job persists thumbnail-progress entries.
+  generationStartedAt?: number | null;
   errors: { generation: string; retry: string };
   retryingThumbnails?: Record<string, number>;
   cooldown: {
