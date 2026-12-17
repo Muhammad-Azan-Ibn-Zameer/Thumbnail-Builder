@@ -189,7 +189,7 @@ export default function ThumbnailBuilder({
       return;
     }
     setRateLimitError(null)
-    //? #? Capture one click-time start timestamp so pre-/job and post-/job skeletons share the same progress timeline.
+    //? Capture one click-time start timestamp so pre-/job and post-/job skeletons share the same progress timeline.
     const generationStartedAt = Date.now();
     onJobStarted(selectedStyles, generationStartedAt);
 

@@ -1,1 +1,0 @@
-when user refresh before the /job return the response then getActiveJob functions calls but it has an issue it doest show the shimmer UI but it direclty shows 99% on the shimmer percentage means the time of when the thumbnial started generation has not stored like it stored in localstorage in thumbnail-builder.tsx on line 228
