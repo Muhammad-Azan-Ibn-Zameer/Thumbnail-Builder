@@ -16,11 +16,11 @@ import { RateLimitError } from "@/lib/rateLimit";
 import type { ThumbnailCooldownKey, ThumbnailRateLimitErrors } from "@/types/props";
 import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
 import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
-import { clearJobThumbnailProgress, clearThumbnailProgressStart, getThumbnailProgressStart, parseUtcTimestamp, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
+import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
 import {PendingDelete} from '@/types/stateTypes'
 import GlobalLoader from "@/components/ui/global-loader";
-import { acceleratedValues } from "framer-motion";
+
 /**
  * HomeClient component - Main client-side component for thumbnail generation workflow
  * Handles state management for thumbnail generation, deletion, and retry operations
@@ -38,7 +38,7 @@ export default function HomeClient() {
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [resultStyles, setResultStyles] = useState<StyleId[]>([]);
   const [jobId, setJobId] = useState<string | null>(() => typeof window !== "undefined" ? sessionStorage.getItem("jobId")  : null );
-  // "c3a284b2-4144-4562-a811-ab6c1599bf51" 
+
 
   const [generationError, setGenerationError] = useState<string>('')
   const [loading , setLoading] = useState(false)
