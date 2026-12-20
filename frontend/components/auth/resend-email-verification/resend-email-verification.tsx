@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, ArrowLeft, LoaderCircle } from "lucide-react";
 import { useResendVerificationEmail } from "@/hooks/use-auth";
-import { getRedirectHref } from "@/lib/auth-redirect";
+import { getRedirectHref } from "@/lib/auth/auth-redirect";
 import CooldownTimer from "@/components/ui/cooldown-timer";
 import { RateLimitError } from "@/lib/rateLimit";
 import { RATE_LIMIT_ACTIONS } from "@/constants";

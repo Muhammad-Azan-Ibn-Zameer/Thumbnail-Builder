@@ -1,5 +1,5 @@
 
-import {FETCH_API_METHOD} from "@/lib/client";
+import {FETCH_API_METHOD} from "../client/client";
 import {
   EmailVerificationPayload,
   ForgotPasswordFormData,

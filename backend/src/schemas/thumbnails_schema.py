@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-
+from enum import Enum 
 
 class UploadHeadshotResponse(BaseModel):
     headshot_url: str
@@ -50,3 +50,9 @@ class ThumbnailDeleteResponse(BaseModel):
     message : str
 
 
+
+class SSE_Events(str, Enum):
+    THUMBNAIL_READY = "thumbnail_ready"
+    THUMBNAIL_FAILED = "thumbnail_failed"
+    JOB_COMPLETE = "job_completed"
+    FAILED = "failed"

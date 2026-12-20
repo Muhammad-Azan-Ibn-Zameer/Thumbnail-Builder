@@ -10,14 +10,14 @@ from redis.asyncio import Redis
 from .config import REDIS_URL
 
 logger = logging.getLogger(__name__)
-_PREFIX = "thumbnail-builder:cooldowns:v1"
+_PREFIX = "thumbnail-builder:rate-limit-state:v1"
 
 
-class CooldownStoreUnavailable(RuntimeError):
+class RateLimitStateStoreUnavailable(RuntimeError):
     pass
 
 
-class RateLimitCooldownStore:
+class RateLimitStateStore:
 
     #* Create the Redis client when CooldownStore is instantiated.
     # Redis will establish the network connection only when an operation runs.
@@ -109,7 +109,7 @@ class RateLimitCooldownStore:
         logger.info("require redis function called")
         # Return the Redis client or clearly report that cooldown storage is unavailable.
         if self._redis is None:
-            raise CooldownStoreUnavailable("REDIS_URL is not configured")
+            raise RateLimitStateStoreUnavailable("REDIS_URL is not configured")
         return self._redis
 
 

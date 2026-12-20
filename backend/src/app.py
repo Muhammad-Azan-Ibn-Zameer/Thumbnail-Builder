@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from src.db.db import create_db_and_tables
 from src.routes.thumbnails import router as thumbnails_router
 from src.routes.users import router as users_router
-from src.routes.cooldowns import router as cooldowns_router
+from src.routes.rate_limit_state import router as rate_limit_state_router
 from fastapi.middleware.cors import CORSMiddleware
 from src.core.exceptions import ApplicationException
 from src.core.error_handler import (
@@ -16,7 +16,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 
 from src.core.limter import limiter
-from src.core.cooldowns import RateLimitCooldownStore
+from src.core.rate_limit_state import RateLimitStateStore
 from src.core.logger import setup_logging
 
 from src.core.redis_client import RedisClient
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
             raise
 
         app.state.redis = redis_client
-        app.state.rate_limiter_cooldown_store = RateLimitCooldownStore(redis_client)
+        app.state.rate_limiter_state_store = RateLimitStateStore(redis_client)
         app.state.redis_cache = RedisCached(redis_client)
 
         await create_db_and_tables()
@@ -100,7 +100,7 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 #* routes
 app.include_router(router=thumbnails_router , prefix="/api/v1") # this becomes /api/v1/thumbnails (prefix combines with the prefix of thumbnails_router)
 app.include_router(router=users_router , prefix="/api/v1") 
-app.include_router(router=cooldowns_router, prefix="/api/v1")
+app.include_router(router=rate_limit_state_router, prefix="/api/v1")
 
 
 #* middleware

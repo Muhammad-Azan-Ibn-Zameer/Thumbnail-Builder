@@ -1,9 +1,9 @@
 import type { StyleId, ThumbnailResultsProps } from "@/types/props";
 import { ArrowUpRight, RotateCcw, Trash2, AlertCircle } from "lucide-react";
 import styles from "./thumbnail-results.module.css";
-import { ThumbnailSkeleton } from "../../ui/thumbnail-skeleton/thumbnail-skeleton";
+import { ThumbnailSkeleton } from "../thumbnail-skeleton/thumbnail-skeleton";
 import {  ThumbnailResponse} from "@/types/thumbnails";
-import { getThumbnailProgressStart, parseUtcTimestamp } from "@/lib/thumbnail-progress";
+import { getThumbnailProgressStart, parseUtcTimestamp } from "@/lib/thumbnail-progress"
 export default function ThumbnailResults({
   data,
   isGenerating,
@@ -259,17 +259,6 @@ export default function ThumbnailResults({
 
 
         </section>
-      )}
-
-      {cooldown.showMessage && (
-        <p className="auth-field-error" role="alert">
-          A rate limit is active. Only the affected actions are disabled.
-          {cooldown.secondsRemaining > 0 && (
-            <span>
-              {" "}All active cooldowns clear in {cooldown.secondsRemaining}s; some actions may be available sooner.
-            </span>
-          )}
-        </p>
       )}
 
       <p className={`${styles.footerNote} font-mono`}>

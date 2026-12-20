@@ -1,8 +1,8 @@
 import type { CooldownStatus, RateLimitScope } from "@/types/rateLimit";
 
-const STORAGE_KEY = "thumbnail-builder:cooldowns:v1";
+const STORAGE_KEY = "thumbnail-builder:rate-limit-state:v1";
 
-function isCooldownStatus(value: unknown): value is CooldownStatus {
+function isRateLimitState(value: unknown): value is CooldownStatus {
   if (typeof value !== "object" || value === null) return false;
 
   const record = value as Partial<CooldownStatus>;
@@ -14,7 +14,7 @@ function isCooldownStatus(value: unknown): value is CooldownStatus {
   );
 }
 
-function getUnexpiredCooldowns(
+function getUnexpiredRateLimitStates(
   records: unknown,
   now = Date.now(),
 ): CooldownStatus[] {
@@ -22,7 +22,7 @@ function getUnexpiredCooldowns(
 
   const latestByAction = new Map<string, CooldownStatus>();
   for (const value of records) {
-    if (!isCooldownStatus(value)) continue;
+    if (!isRateLimitState(value)) continue;
 
     const expiry = Date.parse(value.expires_at);
     if (expiry <= now) continue;
@@ -37,7 +37,7 @@ function getUnexpiredCooldowns(
   return [...latestByAction.values()];
 }
 
-export function readStoredCooldowns(now = Date.now()): CooldownStatus[] {
+export function readStoredRateLimitStates(now = Date.now()): CooldownStatus[] {
   if (typeof window === "undefined") return [];
 
   try {
@@ -46,15 +46,15 @@ export function readStoredCooldowns(now = Date.now()): CooldownStatus[] {
 
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) {
-      writeStoredCooldowns([]);
+      writeStoredRateLimitStates([]);
       return [];
     }
 
-    const active = getUnexpiredCooldowns(parsed, now);
+    const active = getUnexpiredRateLimitStates(parsed, now);
 
     // Also clear malformed or expired entries as they are read.
     if (active.length !== parsed.length) {
-      writeStoredCooldowns(active);
+      writeStoredRateLimitStates(active);
     }
 
     return active;
@@ -63,11 +63,11 @@ export function readStoredCooldowns(now = Date.now()): CooldownStatus[] {
   }
 }
 
-export function writeStoredCooldowns(records: CooldownStatus[]): void {
+export function writeStoredRateLimitStates(records: CooldownStatus[]): void {
   if (typeof window === "undefined") return;
 
   try {
-    const active = getUnexpiredCooldowns(records);
+    const active = getUnexpiredRateLimitStates(records);
     if (active.length === 0) {
       window.localStorage.removeItem(STORAGE_KEY);
     } else {
@@ -78,7 +78,7 @@ export function writeStoredCooldowns(records: CooldownStatus[]): void {
   }
 }
 
-export function saveRateLimitCooldown(
+export function saveRateLimitState(
   scope: RateLimitScope,
   action: string | undefined,
   expiresAt: number | undefined,
@@ -97,5 +97,5 @@ export function saveRateLimitCooldown(
     action,
     expires_at: new Date(expiresAt).toISOString(),
   };
-  writeStoredCooldowns([...readStoredCooldowns(), record]);
+  writeStoredRateLimitStates([...readStoredRateLimitStates(), record]);
 }

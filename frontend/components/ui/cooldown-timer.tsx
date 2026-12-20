@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCooldown } from "@/hooks/use-cooldown";
+import { useRateLimitStatus } from "@/hooks/use-rate-limit-status";
 import type { CooldownStatus, UseCooldownTimerProps } from "@/types/rateLimit";
+
+//* This comopnent is use to return the rate limit remaning time for each action (route) which pass to it
 
 const EMPTY_COOLDOWNS: CooldownStatus[] = [];
 
@@ -18,7 +20,7 @@ export default function CooldownTimer({
 
   console.log("Function Cool Down Timer Get Called")
   // Fetch active cooldown records saved by the backend.
-  const {data : cooldowns = EMPTY_COOLDOWNS , isError: isCooldownStatusError, error: cooldownStatusError,} = useCooldown();
+  const {data : cooldowns = EMPTY_COOLDOWNS , isError: isCooldownStatusError, error: cooldownStatusError,} = useRateLimitStatus();
 
   console.log(cooldowns , "DATA")
   // Read the current time on each render to avoid using a stale time when a cooldown starts.
@@ -142,7 +144,7 @@ export default function CooldownTimer({
       Too many requests. Please wait before trying again.
       {/* Show the countdown while either the response or stored cooldown is active. */}
       {isActive && <span> Try again in {secondsRemaining}s.</span>}
-      {/* Retry-After starts the countdown while useCooldown fetch data from backend; cached status can restore it on navigation, and a full reload fetches it again. */}
+      {/* Retry-After starts the countdown while useRateLimitStatus fetches data from the backend; cached status can restore it on navigation, and a full reload fetches it again. */}
     </p>
   );
 }
@@ -162,3 +164,15 @@ export default function CooldownTimer({
 // 10:51 am
 // 10s
 // •
+
+
+// {
+//   cooldowns: {
+//     retrySingle: { isActive: boolean },
+//     retryAll: { isActive: boolean },
+//     deleteSingle: { isActive: boolean },
+//     deleteAll: { isActive: boolean }
+//   },
+//   showMessage: boolean,
+//   secondsRemaining: number
+// }

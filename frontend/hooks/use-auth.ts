@@ -9,7 +9,7 @@ import {
   SignupFormData,
   GoogleAuthPayload
 } from "@/types/auth";
-import { SignupUser , me , LoginUser, ResendVerificationEmail, forgotPassword, resetPassword, logoutUser, EmailVerification, googleAuth} from "@/lib/auth";
+import { SignupUser , me , LoginUser, ResendVerificationEmail, forgotPassword, resetPassword, logoutUser, EmailVerification, googleAuth} from "@/lib/auth/auth";
 
 
 export function useGoogleAuth(){

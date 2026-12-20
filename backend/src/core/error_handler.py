@@ -3,12 +3,12 @@ import logging
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from .exceptions import ApplicationException, CooldownStatusRateLimitException
+from .exceptions import ApplicationException, RateLimitStatusException
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from redis.exceptions import RedisError
 
-from .cooldowns import CooldownStoreUnavailable
+from .rate_limit_state import RateLimitStateStoreUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -56,14 +56,14 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
 
     logger.info(f"Storing cooldown record for {identity} on {action} expires at {expires_at}")
     try:
-        cooldown_store = request.app.state.rate_limiter_cooldown_store
-        await cooldown_store.record(
+        rate_limit_store = request.app.state.rate_limiter_state_store
+        await rate_limit_store.record(
             identity=identity,
             scope=scope,
             action=action,
             expires_at=expires_at,
         )
-    except CooldownStoreUnavailable:
+    except RateLimitStateStoreUnavailable:
         logger.error("Cooldown record was not saved because REDIS_URL is not configured")
         response.headers["X-Cooldown-Status"] = "unavailable"
     except RedisError:
@@ -100,7 +100,7 @@ async def application_exception_handler(request: Request, exc: ApplicationExcept
         },
     )
 
-    if isinstance(exc, CooldownStatusRateLimitException):
+    if isinstance(exc, RateLimitStatusException):
         response.headers["Retry-After"] = str(exc.retry_after)
     return response
 

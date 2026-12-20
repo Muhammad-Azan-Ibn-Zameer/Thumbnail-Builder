@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { uploadHeadshot } from '@/lib/job'
+import { uploadHeadshot } from '@/lib/thumbnails'
 
 
 // ten stack query used for testing in this project only !

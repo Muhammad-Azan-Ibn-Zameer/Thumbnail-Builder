@@ -1,7 +1,7 @@
-import { FETCH_API_METHOD } from "./client";
-import { CreateJob, RetryThumbnailResponse  , JobResponse} from '../types/job'
-import {SSE_EVENTS} from '../types/SSE_Events'
-import {JobEventHandlers } from '../types/thumbnails'
+import { FETCH_API_METHOD } from "../client/client";
+import { CreateJob, RetryThumbnailResponse, JobResponse } from "../../types/job";
+import { SSE_EVENTS } from "../../types/SSE_Events";
+import { JobEventHandlers } from "../../types/thumbnails";
 import type { UploadHeadshotResponse } from "@/types/upload";
 
 const THUMBNAILS_API = "/api/v1/thumbnails";

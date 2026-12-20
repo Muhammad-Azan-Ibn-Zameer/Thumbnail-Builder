@@ -6,10 +6,10 @@ import { ArrowRight, LoaderCircle, Check, X } from "lucide-react";
 import GoogleAuthButton from "../google-auth/google-auth";
 import PasswordInput from "../password-input/password-input";
 import {SignupFormData , SignupErrors} from '@/types/auth'
-import {PASSWORD_REQUIREMENTS , getStrength} from '@/lib/auth'
+import {PASSWORD_REQUIREMENTS , getStrength} from '@/lib/auth/auth'
 import { useSignupUser } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getRedirectHref } from "@/lib/auth-redirect";
+import { getRedirectHref } from "@/lib/auth/auth-redirect";
 import CooldownTimer from "@/components/ui/cooldown-timer"
 import { RateLimitError } from "@/lib/rateLimit";
 import { RATE_LIMIT_ACTIONS } from "@/constants";

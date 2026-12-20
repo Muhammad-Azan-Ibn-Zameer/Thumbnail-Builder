@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, LoaderCircle, ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import styles from "./verify-email.module.css";
-import { getRedirectHref } from "@/lib/auth-redirect";
+import { getRedirectHref } from "@/lib/auth/auth-redirect";
 import { useEmailVerification } from "@/hooks/use-auth";
 import AuthLinkLoader from "../loader/loader";
 import CooldownTimer from "@/components/ui/cooldown-timer";

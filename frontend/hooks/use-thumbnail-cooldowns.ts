@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RATE_LIMIT_ACTIONS } from "@/constants";
-import { useCooldown } from "@/hooks/use-cooldown";
+import { useRateLimitStatus } from "@/hooks/use-rate-limit-status";
+import { toast } from "@/components/ui/toast";
 import type { CooldownStatus } from "@/types/rateLimit";
 import type {
   ThumbnailCooldownKey,
@@ -9,7 +10,24 @@ import type {
   ThumbnailRateLimitErrors,
 } from "@/types/props";
 
+
 const EMPTY_COOLDOWNS: CooldownStatus[] = [];
+const THUMBNAIL_RATE_LIMIT_TOAST_ID = "thumbnail-rate-limit";
+
+const COOLDOWN_LABELS: Record<ThumbnailCooldownKey, string> = {
+  retrySingle: "Retry",
+  retryAll: "Retry all",
+  deleteSingle: "Delete",
+  deleteAll: "Delete all",
+};
+
+function formatCooldownTime(secondsRemaining: number): string {
+  if (secondsRemaining < 60) return `${secondsRemaining}s`;
+
+  const minutes = Math.floor(secondsRemaining / 60);
+  const seconds = secondsRemaining % 60;
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+}
 
 const COOLDOWN_ACTIONS: Record<ThumbnailCooldownKey, string> = {
   retrySingle: RATE_LIMIT_ACTIONS.thumbnails.retryThumbnail,
@@ -18,11 +36,12 @@ const COOLDOWN_ACTIONS: Record<ThumbnailCooldownKey, string> = {
   deleteAll: RATE_LIMIT_ACTIONS.thumbnails.deleteJob,
 };
 
+//* This function is use to provide rate Limit remaning time for (buttons) i.e retryAll , retry , delete and deleteAll only!
 export function useThumbnailCooldowns(
   rateLimitErrors: ThumbnailRateLimitErrors,
 ) {
   const queryClient = useQueryClient();
-  const { data: records = EMPTY_COOLDOWNS } = useCooldown();
+  const { data: records = EMPTY_COOLDOWNS } = useRateLimitStatus();
   const [now, setNow] = useState(() => Date.now());
 
   const applicationExpiry = Math.max(
@@ -80,6 +99,21 @@ export function useThumbnailCooldowns(
   );
   const isActive = latestExpiry > now;
 
+  const activeToastKey = (
+    Object.keys(COOLDOWN_ACTIONS) as ThumbnailCooldownKey[]
+  ).find(
+    (key) =>
+      cooldowns[key].isActive &&
+      rateLimitErrors[key]?.retryAfterExpiresAt !== undefined,
+  );
+
+  const activeToastSeconds = activeToastKey
+    ? Math.max(
+        0,
+        Math.ceil((expiryByAction[activeToastKey] - now) / 1000),
+      )
+    : 0;
+
   useEffect(() => {
     if (!isActive) return;
 
@@ -106,6 +140,21 @@ export function useThumbnailCooldowns(
 
 
   }, [activeCooldownKeys, queryClient, records]);
+
+  useEffect(() => {
+    if (!activeToastKey || activeToastSeconds <= 0) {
+      toast.close(THUMBNAIL_RATE_LIMIT_TOAST_ID);
+      return;
+    }
+
+    toast.add({
+      id: THUMBNAIL_RATE_LIMIT_TOAST_ID,
+      type: "error",
+      timeout: 0,
+      title: "Too many requests",
+      description: `${COOLDOWN_LABELS[activeToastKey]}: try again in ${formatCooldownTime(activeToastSeconds)}`,
+    });
+  }, [activeToastKey, activeToastSeconds]);
   
 
   return {
@@ -117,7 +166,7 @@ export function useThumbnailCooldowns(
 
 // This hook figures out which retry or delete buttons should be disabled, and how long the cooldown message should show.
 // - COOLDOWN_ACTIONS matches each button type to the route name the backend uses.
-// - useCooldown() gets the cooldown records saved in the shared query cache.
+// - useRateLimitStatus() gets the cooldown records saved in the shared query cache.
 // - For each action, the hook checks for an application wide cooldown and a cooldown for that action’s route.
 // - It also checks the expiry time from a recent 429 error. That lets the UI react before the backend cooldown query finishes refreshing.
 // - If an action’s expiry is still in the future, its flag becomes active. For example, cooldowns.retrySingle.isActive tells the single retry button whether to disable.

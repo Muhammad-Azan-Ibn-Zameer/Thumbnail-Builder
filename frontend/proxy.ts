@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSafeRedirectPath } from "./lib/auth-redirect";
+import { getSafeRedirectPath } from "./lib/auth/auth-redirect";
 import { authRoutes, privateRoutes, publicRoutes } from "./routes/routes";
 
 export const proxy = (request: NextRequest) => {

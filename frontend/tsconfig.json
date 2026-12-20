@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-, "components/home/ home-client.tsx "  ],
+  ],
   "exclude": ["node_modules"]
 }

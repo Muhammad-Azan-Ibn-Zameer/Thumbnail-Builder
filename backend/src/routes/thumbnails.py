@@ -19,10 +19,9 @@ from ..schemas.thumbnails_schema import (
     JobResponse, ThumbnailResponse, 
     UploadHeadshotResponse , UploadThumbnailRequest ,
     RetryThumbnailResponse ,
-    ThumbnailDeleteResponse , ThumbnailDeleteRequest
+    ThumbnailDeleteResponse , ThumbnailDeleteRequest , SSE_Events
       )
 
-from ..schemas.SSE_schema import SSE_Events
 
 from typing import Optional
 import asyncio
@@ -87,7 +86,7 @@ async def upload_headshot(request: Request, response: Response, file : UploadFil
 
 # 2 Then user write the prompt and select the style and the no of images to generates and click the generate button 
 @router.post("/job" , response_model=ApiResponse[JobResponse])
-@limiter.limit("2/minute")
+@limiter.limit("1/2 minute")
 async def generate_thumbnail(
     request: Request,
     response: Response,
@@ -280,7 +279,7 @@ async def get_thumbnails(request : Request, response: Response, job_id: str, ses
 
 # if any thumbnail got failed and user wants to re-generate it
 @router.post('/retry/thumbnail/{thumbnail_id}' , response_model=ApiResponse[RetryThumbnailResponse])
-@limiter.limit("2/minute")
+@limiter.limit("2/3 minute")
 async def retry_thumbnail_generation(request: Request, response: Response, thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
     logger.info(f"rety thumbnail route hit for thumbnail id : {thumbnail_id}")
 
@@ -350,7 +349,7 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
     
 # if multiple thumbnail fails and user wants to batch generate
 @router.post('/retry/job/{job_id}' , response_model=ApiResponse[list[RetryThumbnailResponse]])
-@limiter.limit("2/minute")
+@limiter.limit("2/5 minute")
 async def retry_job_thumbnails(request: Request, response: Response, job_id : str  ,session :  AsyncSession = Depends(get_async_session), curr_user: User = Depends(get_current_user)):
     #? Prevent duplicate batch retries from queueing redundant generation tasks.
     idem = await begin_idempotency(

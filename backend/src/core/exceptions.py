@@ -34,11 +34,11 @@ class UnauthorizedException(ApplicationException):
         super().__init__(name=name, message=message, statusCode=401, errors=errors)
 
 
-class CooldownStatusRateLimitException(ApplicationException):
+class RateLimitStatusException(ApplicationException):
     def __init__(self, retry_after: int):
         super().__init__(
-            name="COOLDOWN_STATUS_RATE_LIMITED",
-            message="Cooldown status request limit exceeded.",
+            name="RATE_LIMIT_STATUS_RATE_LIMITED",
+            message="Rate limit status request limit exceeded.",
             statusCode=429,
         )
         self.retry_after = retry_after

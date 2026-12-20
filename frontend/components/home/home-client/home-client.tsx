@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
-import { getActiveJob } from "@/lib/job";
+import { getActiveJob } from "@/lib/thumbnails";
 import ThumbnailBuilder from "../thumbnail-builder/thumbnail-builder";
 import ThumbnailResults from "../thumbnail-results/thumbnail-results";
 import type { StyleId } from "@/types/props";
@@ -14,7 +14,7 @@ import { startThumbnailJobStream } from '@/lib/thumbnail-job-stream'
 import { RateLimitError } from "@/lib/rateLimit";
 
 import type { ThumbnailCooldownKey, ThumbnailRateLimitErrors } from "@/types/props";
-import { useThumbnailCooldowns } from "@/components/ui/thumbnail-cooldowns";
+import { useThumbnailCooldowns } from "@/hooks/use-thumbnail-cooldowns";
 import ThumbnailDeleteDialog from "../thumbnail-delete-dialog/thumbnail-delete-dialog";
 import { clearJobThumbnailProgress, clearThumbnailProgressStart, setThumbnailProgressStarts } from "@/lib/thumbnail-progress";
 import type { RetryThumbnailResponse, JobResponse } from "@/types/job";
@@ -55,7 +55,8 @@ export default function HomeClient() {
 
   //* rate limiter setup for thumbnail result components (delete , edit , etc buttons)
   const [rateLimitErrors, setRateLimitErrors] = useState<ThumbnailRateLimitErrors>({});
-  const { cooldowns, showMessage: showCooldownMessage, secondsRemaining: cooldownSecondsRemaining } = useThumbnailCooldowns(rateLimitErrors);
+  const { cooldowns,  showMessage : showCooldownMessage, secondsRemaining : cooldownSecondsRemaining } = useThumbnailCooldowns(rateLimitErrors);
+  
   function clearRateLimitError(key: ThumbnailCooldownKey) {
     setRateLimitErrors((current) => ({ ...current, [key]: undefined }));
   }

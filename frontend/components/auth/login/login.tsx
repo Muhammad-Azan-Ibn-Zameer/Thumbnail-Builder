@@ -10,7 +10,7 @@ import PasswordInput from "../password-input/password-input";
 import styles from "./login.module.css";
 import { LoginErrors, LoginFormData } from "@/types/auth";
 import { useLoginUser } from "@/hooks/use-auth";
-import { getRedirectHref, getSafeRedirectPath } from "@/lib/auth-redirect";
+import { getRedirectHref, getSafeRedirectPath } from "@/lib/auth/auth-redirect";
 import { RATE_LIMIT_ACTIONS } from "@/constants";
 import {useDispatch} from 'react-redux'
 import {AppDispatch } from '@/redux/store/store'

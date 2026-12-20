@@ -7,7 +7,7 @@ import { useGoogleAuth } from "@/hooks/use-auth";
 import { GoogleAuthButtonProps } from "@/types/auth";
 import { AppDispatch } from "@/redux/store/store";
 import { login } from "@/redux/reducers/authReducer";
-import { getSafeRedirectPath } from "@/lib/auth-redirect";
+import { getSafeRedirectPath } from "@/lib/auth/auth-redirect";
 import styles from './google-auth.module.css'
 import { useGoogleLogin } from "@react-oauth/google";
 import CooldownTimer from "@/components/ui/cooldown-timer";

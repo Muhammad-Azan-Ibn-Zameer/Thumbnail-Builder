@@ -1,6 +1,6 @@
 
 import {createRateLimitError} from './rateLimit'
-import { saveRateLimitCooldown } from './cooldown-storage'
+import { saveRateLimitState } from '../rate-limit-state/rate-limit-state-storage'
 import { endSession , refreshAccessToken } from './refreshAccessToken'
 import { store } from "@/redux/store/store";
 
@@ -61,12 +61,15 @@ export async function FETCH_API_METHOD<T>(basePath: string, endpoint: string, op
         //* for rate limit error only
         if (!response.ok && response.status === 429) {
             console.log("429 error received")
+
             const rateLimitError = createRateLimitError(response);
-            saveRateLimitCooldown(
+
+            saveRateLimitState(
                 rateLimitError.scope,
                 rateLimitError.action,
                 rateLimitError.retryAfterExpiresAt,
             );
+
             throw rateLimitError;
         }
 

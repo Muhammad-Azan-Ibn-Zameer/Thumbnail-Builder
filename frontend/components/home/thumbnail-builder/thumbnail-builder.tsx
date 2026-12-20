@@ -43,7 +43,7 @@ export default function ThumbnailBuilder({
 
   //* cooldown timer and rate limiter setup
   const [cooldown, setCooldown] = useState<CooldownTimerState>({ isActive: false });
-  console.log(cooldown.isActive)
+  // console.log(cooldown.isActive)
   
   //* local states
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -472,6 +472,7 @@ export default function ThumbnailBuilder({
       </button>
 
         <div className=" font-mono text-[#f36b45] text-center mt-4">
+
       <CooldownTimer
       action={[
         RATE_LIMIT_ACTIONS.thumbnails.uploadHeadshot,
@@ -481,6 +482,8 @@ export default function ThumbnailBuilder({
       retryAfterExpiresAt={rateLimitError?.retryAfterExpiresAt}
       onCooldownChange={setCooldown}
       />
+
+
       </div>
       
     </section>

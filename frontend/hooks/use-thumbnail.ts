@@ -1,5 +1,5 @@
 import { useMutation , useQuery } from "@tanstack/react-query";
-import {createJob , get_all_thumbnails , retryAllFailedThumbnails ,retryFailedThumbnail , delete_thumbnail ,batch_delete_thumbnails , getActiveJob} from "@/lib/job"
+import {createJob , get_all_thumbnails , retryAllFailedThumbnails ,retryFailedThumbnail , delete_thumbnail ,batch_delete_thumbnails , getActiveJob} from "@/lib/thumbnails"
 import {CreateJob, JobQueryData } from "@/types/job"
 import { ThumbnailResponse } from "@/types/thumbnails";
 // import { RateLimitError } from "@/lib/client";
