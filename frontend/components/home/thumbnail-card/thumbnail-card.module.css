@@ -1,0 +1,283 @@
+.card {
+  --card-padding: 5px;
+  --card-radius: 28px;
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--card-padding);
+  /* border: 1px #232323 solid; */
+  /* border: 1px #2a2929 solid; */
+  border-radius: var(--card-radius);
+  /* background: #171717; */
+  background: #141313;
+  animation: cardIn 0.28s ease-out both;
+}
+
+.previewFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--card-radius) - var(--card-padding));
+  background: #0b0b0c;
+}
+
+.previewFrame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 1px solid #202020;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.previewFrame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #737373;
+  font: 500 13px/1.4 var(--font-geist-sans), Arial, sans-serif;
+}
+
+.placeholder svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.5;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 5px 10px 5px 14px;
+}
+
+.cardFooter h3 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #f5f5f5;
+  font: 500 clamp(16px, 4.8cqi, 22px) / 1.25 var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.menuTrigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: #a1a1a1;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.menuTrigger:hover:not(:disabled),
+.menuTrigger[aria-expanded="true"],
+.menuTrigger[data-popup-open] {
+  color: #ffffff;
+  background: #262626;
+}
+
+.menuTrigger:focus-visible {
+  outline: 2px solid #52525b;
+  outline-offset: 2px;
+}
+
+.menuTrigger:disabled {
+  color: #525252;
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.menuTrigger svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Override shadcn default w-(--anchor-width) / p-1 / rounded-lg so menu matches reference */
+.menu {
+  width: min(252px, calc(100vw - 24px)) !important;
+  min-width: 224px !important;
+  padding: 0 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 16px !important;
+  background: #09090b !important;
+  color: #f5f5f5 !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65) !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.menuSeparator {
+  height: 1px !important;
+  margin: 0 !important;
+  background: #27272a !important;
+}
+
+.menuItem {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-height: 44px !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  color: #f5f5f5 !important;
+  background: transparent;
+  font: 500 14.5px / 1.25 var(--font-geist-sans), Arial, sans-serif !important;
+  cursor: pointer !important;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.menuItem:hover,
+.menuItem:focus,
+.menuItem[data-highlighted] {
+  background: #18181b !important;
+  color: #ffffff !important;
+}
+
+.menuItem[data-disabled] {
+  opacity: 0.45 !important;
+  pointer-events: none;
+}
+
+.menuItemIcon {
+  flex: none;
+  width: 18px !important;
+  height: 18px !important;
+  color: #737373 !important;
+}
+
+.menuItemLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuItemTrailing {
+  flex: none;
+  width: 15px !important;
+  height: 15px !important;
+  color: #737373 !important;
+  margin-left: auto;
+}
+
+.deleteAction,
+.deleteAction:hover,
+.deleteAction:focus,
+.deleteAction[data-highlighted] {
+  color: #f87171 !important;
+}
+
+.deleteAction:hover,
+.deleteAction:focus,
+.deleteAction[data-highlighted] {
+  background: rgba(239, 68, 68, 0.14) !important;
+}
+
+.deleteIcon {
+  flex: none;
+  width: 18px !important;
+  height: 18px !important;
+  color: #f87171 !important;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.failedFrame {
+  background: repeating-linear-gradient(
+    -135deg,
+    #0d0d0c 0px,
+    #0d0d0c 10px,
+    #161514 10px,
+    #161514 20px
+  );
+}
+
+.failedFrame::after {
+  border: 0.5px solid rgba(239, 68, 68, 0.3);
+}
+
+.failedMessage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 340px;
+  padding: 20px;
+  color: #df736f;
+  text-align: center;
+  font: 500 13px / 1.55 var(--font-geist-mono), monospace;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .card {
+    --card-padding: 6px;
+    --card-radius: 18px;
+  }
+  .cardFooter {
+    padding: 12px 8px 9px 12px;
+  }
+  .cardFooter h3 {
+    font-size: 16px;
+  }
+  .menuTrigger {
+    width: 34px;
+    height: 34px;
+  }
+}

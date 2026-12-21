@@ -44,6 +44,7 @@ export interface ThumbnailBuilderProps {
 
 export interface ThumbnailResultsProps {
   isGenerating: boolean;
+  isRetryingAll?: boolean;
   isDeleting?: boolean;
   resultStyles: StyleId[];
   //? #? Keeps initial skeleton start timestamp stable until /job persists thumbnail-progress entries.

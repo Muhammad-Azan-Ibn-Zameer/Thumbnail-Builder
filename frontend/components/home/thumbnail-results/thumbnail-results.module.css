@@ -27,51 +27,52 @@
 }
 
 .resultsHeading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
-.resultsHeadingActions { display: flex; align-items: center; gap: 12px; }
-.retryAllButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: var(--small-button-height);
-  padding: 0 0.875rem;
-  border: 1px solid #75413d;
-  border-radius: 7px;
-  color: #f8e9e5;
-  background: rgba(243, 107, 69, .12);
-  font-size: var(--studio-text-xs);
-  font-weight: 700;
-  transition: background .2s, border-color .2s, transform .2s;
-}
-.retryAllButton svg { width: 14px; height: 14px; }
-.retryAllButton:hover { border-color: var(--orange); background: rgba(243, 107, 69, .25); transform: translateY(-1px); }
+.resultsHeadingActions { display: flex; align-items: center; gap: 12px; min-height: var(--small-button-height); }
+
+.retryAllButton,
 .deleteAllButton {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: var(--small-button-height);
   padding: 0 0.875rem;
-  border: 1px solid #5a3333;
+  border: 1px solid #2a2826;
   border-radius: 7px;
-  color: #fca5a5;
-  background: rgba(239, 68, 68, 0.1);
+  background: #161514;
   font-size: var(--studio-text-xs);
   font-weight: 700;
   cursor: pointer;
-  transition: background .2s, border-color .2s, transform .2s, color .2s;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  font-family: monospace , "sans-serif";
 }
-.deleteAllButton svg { width: 14px; height: 14px; }
-.deleteAllButton:hover {
-  border-color: #ef4444;
-  color: #fff;
-  background: rgba(239, 68, 68, 0.22);
-  transform: translateY(-1px);
+.retryAllButton {
+  color: #ffffff;
+  
 }
-.deleteAllButton:disabled,
-.retryAllButton:disabled {
-  opacity: 0.5;
+.deleteAllButton {
+  color: #df736f;
+}
+.retryAllButton svg,
+.deleteAllButton svg {
+  width: 14px;
+  height: 14px;
+}
+.retryAllButton:hover:not(:disabled),
+.deleteAllButton:hover:not(:disabled) {
+  border-color: var(--orange);
+}
+.retryAllButton:disabled,
+.deleteAllButton:disabled {
+  background: #121110;
+  border-color: #1b1918;
   cursor: not-allowed;
   pointer-events: none;
-  transform: none;
+}
+.retryAllButton:disabled {
+  color: #74716f;
+}
+.deleteAllButton:disabled {
+  color: #7d4b49;
 }
 .resultsHeading :global(.eyebrow) { margin-bottom: 8px; }
 .resultsHeading h2 { margin: 0; color: #f7f3ec; font-family: Georgia, serif; font-size: var(--studio-text-2xl); font-weight: 400; }
@@ -230,8 +231,15 @@
 .thumbnailCardInfo a svg { width: 13px; height: 13px; }
 .thumbnailCardInfo a:hover, .variantRow a:hover { text-decoration: underline; }
 .variantRow { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 13px 13px; }
+.resultErrorSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 66px;
+  padding-top: 16px;
+}
 .resultError {
-  margin-top: 16px;
+  min-height: 50px;
   padding: 12px 16px;
   border: 1px solid rgba(239, 68, 68, 0.35);
   border-radius: 8px;

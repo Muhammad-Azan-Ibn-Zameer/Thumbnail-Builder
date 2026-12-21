@@ -1,12 +1,13 @@
 import type { StyleId, ThumbnailResultsProps } from "@/types/props";
-import { ArrowUpRight, RotateCcw, Trash2, AlertCircle } from "lucide-react";
+import { RotateCcw, Trash2, AlertCircle } from "lucide-react";
 import styles from "./thumbnail-results.module.css";
-import { ThumbnailSkeleton } from "../thumbnail-skeleton/thumbnail-skeleton";
 import {  ThumbnailResponse} from "@/types/thumbnails";
 import { getThumbnailProgressStart, parseUtcTimestamp } from "@/lib/thumbnail-progress"
+import { ThumbnailCard } from "../thumbnail-card/thumbnail-card";
 export default function ThumbnailResults({
   data,
   isGenerating,
+  isRetryingAll = false,
   isDeleting = false,
   resultStyles,
   generationStartedAt,
@@ -15,6 +16,7 @@ export default function ThumbnailResults({
   cooldown,
   actions,
 }: ThumbnailResultsProps) {
+  const disableAllMenus = isDeleting || isRetryingAll;
  
   
   const readythumbnails :  ThumbnailResponse[]  = data?.ready || [];                                                
@@ -94,52 +96,9 @@ export default function ThumbnailResults({
               const ready = readythumbnails.find((t) => t.style_name === styleId);
               if (ready) {
                 return (
-                  <article className={styles.thumbnailCard} key={ready.id || styleId}>
-                    <div className={styles.thumbnailImageWrap}>
-                      <img
-                        src={ready.imageKit_url}
-                        alt={`${ready.status} generated thumbnail`}
-                      />
-                      {actions.onDelete && (
-                        <button
-                          type="button"
-                          onClick={() => actions.onDelete?.(ready.id, styleId)}
-                          disabled={isDeleting || isGenerating || cooldown.cooldowns.deleteSingle.isActive}
-                          className={styles.thumbnailCardDeleteBtn}
-                          aria-label={`Delete ${friendlyStyleName} thumbnail`}
-                          title="Delete thumbnail"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </button>
-                      )}
-                
-                    </div>
-                    <div className={styles.thumbnailCardInfo}>
-                      <span className="capitalize font-mono mb-2">{friendlyStyleName}</span>
-                      <a
-                        href={ready.imageKit_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open full size
-                        <ArrowUpRight aria-hidden="true" />
-                      </a>
-                    </div>
-                    {ready.variants && (
-                      <div className={`${styles.variantRow} font-mono`}>
-                        {Object.entries(ready.variants).map(([name, url]) => (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            key={name}
-                          >
-                            {name}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </article>
+                  <ThumbnailCard key={styleId} thumbnail={ready} state="ready" title={friendlyStyleName}
+                    isDeleting={isDeleting} menuDisabled={disableAllMenus} deleteDisabled={cooldown.cooldowns.deleteSingle.isActive}
+                    onDelete={actions.onDelete ? () => actions.onDelete?.(ready.id, styleId) : undefined} />
                 );
               }
               
@@ -148,60 +107,18 @@ export default function ThumbnailResults({
               //* and skip failed thumbnail UI for them
               const retryStartedAt = thumbnail ? retryingThumbnails[thumbnail.id] : undefined;
               if (retryStartedAt !== undefined) {
-                return (
-                  <div className={styles.thumbnailResultSlot} key={thumbnail?.id || styleId}>
-                    <ThumbnailSkeleton prompt={friendlyStyleName} isloading startedAt={retryStartedAt} duration={45000} />
-                  </div>
-                );
+                return <ThumbnailCard key={styleId} state="loading" title={friendlyStyleName} startedAt={retryStartedAt} />;
               }
 
 
               // 2. Failed State: Shows Error Card with Retry and Dismiss (Delete)
               const failed = failedThumbnails.find((f) => f.style_name === styleId);
               if (failed) {
-                return (
-                  <article
-                    className={`${styles.thumbnailCard} ${styles.failedThumbnailCard}`}
-                    key={failed.id || styleId}
-                  >
-                    <div className={styles.failedThumbnailContent}>
-                      {actions.onDelete && (
-                        <button
-                          type="button"
-                          onClick={() => actions.onDelete?.(failed.id, styleId!)}
-                          disabled={isDeleting || isGenerating || cooldown.cooldowns.deleteSingle.isActive}
-                          className={styles.failedThumbnailDismiss}
-                          aria-label={`Delete failed ${friendlyStyleName} thumbnail`}
-                          title="Remove failed thumbnail"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </button>
-                      )}
-                      <span className={`${styles.failedThumbnailLabel} font-mono`}>
-                        {friendlyStyleName} Failed
-                      </span>
-                      <p className={`${styles.failedThumbnailMessage} font-mono`}>
-                        {failed.error_message || "Generation failed"}
-                      </p>
-
-
-                      {actions.onRetry && (
-                        <button
-                          type="button"
-                          onClick={() => actions.onRetry?.(styleId!)}
-                          disabled={isDeleting || cooldown.cooldowns.retrySingle.isActive}
-                          className={`${styles.failedThumbnailRetry} font-mono`}
-                          aria-label={`Retry ${friendlyStyleName} thumbnail`}
-                        >
-                          <RotateCcw aria-hidden="true" />
-                          <span>Retry</span>
-                        </button>
-                      )}
-
-                      
-                    </div>
-                  </article>
-                );
+                return <ThumbnailCard key={styleId} thumbnail={failed} state="failed" title={friendlyStyleName}
+                  isDeleting={isDeleting} menuDisabled={disableAllMenus} deleteDisabled={cooldown.cooldowns.deleteSingle.isActive}
+                  retryDisabled={cooldown.cooldowns.retrySingle.isActive}
+                  onDelete={actions.onDelete ? () => actions.onDelete?.(failed.id, styleId) : undefined}
+                  onRetry={actions.onRetry ? () => actions.onRetry?.(styleId) : undefined} />;
               }
               
               // 3. Generating State: Show Skeleton
@@ -211,51 +128,45 @@ export default function ThumbnailResults({
               if (!isGenerating ) return null;
               //  || generatingThumbnails
 
+             
               //* on refresh or on component render this thumbnail skeleton will rendered for the generation thumbnails 
               //* ans for each thumbnail we get its progressStart time from the session storage which help use to calculate
               //* its current progress
               //* 
               //? #? Keep key=styleId so arriving thumbnail data updates the existing skeleton in-place instead of remounting at 0%.
-              return (
-                <div className={styles.thumbnailResultSlot} key={styleId}>
-                  <ThumbnailSkeleton
-                    prompt={friendlyStyleName}
-                    isloading={isGenerating}
-                    //? #? Fall back to generationStartedAt (or UTC created_at) so initial /job responses do not reset progress to 1%.
-                    startedAt={thumbnail
-                      ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? parseUtcTimestamp(thumbnail.created_at)
-                      : (generationStartedAt ?? Date.now())}
-                    duration={45000}
-                  />
-                </div>
-              );
+              return <ThumbnailCard key={styleId} state="loading" title={friendlyStyleName}
+                startedAt={thumbnail
+                  ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? parseUtcTimestamp(thumbnail.created_at)
+                  : (generationStartedAt ?? Date.now())} />;
             })}
 
 
           </div>
 
           {/* The backend job error, generation/connection errors, and retry errors have separate sources. */}
-          {jobError && !isGenerating && (
-            <div className={`${styles.resultError} font-mono font-bold`} role="alert">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{jobError}</span>
-            </div>
-          )}
+          {/* Keep the slot height reserved so the results panel does not jump while generating or retrying. */}
+          <div className={styles.resultErrorSlot}>
+            {jobError && !isGenerating && (
+              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{jobError}</span>
+              </div>
+            )}
 
+            {errors.generation && (
+              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{errors.generation}</span>
+              </div>
+            )}
 
-          {errors.generation && (
-            <div className={`${styles.resultError} font-mono font-bold`} role="alert">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{errors.generation}</span>
-            </div>
-          )}
-
-          {errors.retry && (
-            <div className={`${styles.resultError} font-mono font-bold`} role="alert">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{errors.retry}</span>
-            </div>
-          )}
+            {errors.retry && (
+              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{errors.retry}</span>
+              </div>
+            )}
+          </div>
 
 
         </section>
