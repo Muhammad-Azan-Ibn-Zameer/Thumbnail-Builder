@@ -61,7 +61,7 @@
   width: 100%;
   margin-top: 8px;
   color: #898581;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   font-size: var(--studio-text-xs);
   line-height: 1.5;
 }

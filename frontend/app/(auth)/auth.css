@@ -79,7 +79,6 @@
   color: #eeeae4;
   background: #101011;
   font-size: var(--studio-text-base);
-  font-family: var(--font-geist-mono), monospace;
   line-height: 1.5;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -105,20 +104,17 @@
   margin: 6px 0 0;
   color: var(--orange);
   font-size: var(--studio-text-base);
-  font-family: var(--font-geist-mono), monospace;
 }
 
 .auth-field-hint {
   margin: 6px 0 0;
   color: #686563;
   font-size: var(--studio-text-xs);
-  font-family: var(--font-geist-mono), monospace;
 }
 
 .auth-link {
   color: var(--orange);
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   text-decoration: none;
   transition: color 0.2s;
   background: none;
@@ -147,7 +143,6 @@
   background: var(--orange);
   font-size: var(--auth-button-font-size);
   font-weight: 800;
-  font-family: var(--font-geist-mono), monospace;
   cursor: pointer;
   transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -170,7 +165,7 @@
   margin: 16px 0;
   color: #555453;
   font-size: var(--studio-text-xs);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -187,7 +182,6 @@
   margin-top: 18px;
   text-align: center;
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   color: #777574;
 }
 
@@ -223,7 +217,6 @@
 .auth-success h2 {
   margin: 0;
   color: #f7f3ec;
-  font-family: Georgia, serif;
   font-size: var(--studio-text-xl);
   font-weight: 400;
 }
@@ -232,7 +225,6 @@
   margin: 0;
   color: #aaa6a0;
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   line-height: 1.6;
   max-width: 24rem;
 }
@@ -244,7 +236,6 @@
   margin-bottom: 20px;
   color: #777574;
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -268,7 +259,6 @@
   background: rgba(255, 255, 255, 0.02);
   color: #aaa6a0;
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   line-height: 1.5;
 }
 
@@ -294,7 +284,6 @@
   align-items: center;
   gap: 8px;
   font-size: var(--studio-text-xs);
-  font-family: var(--font-geist-mono), monospace;
   color: #686563;
   transition: color 0.25s;
 }
@@ -329,7 +318,7 @@
 .auth-strength-label {
   margin-top: 5px;
   font-size: var(--studio-text-xs);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   text-align: right;
   transition: color 0.3s;
 }

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thumbnail Builder – Dashboard</title>
+<meta name="claude:search" content="Interactive preview of an AI thumbnail dashboard. Thumbnails are grouped by generation job, with filters, retry, delete, multi-select and live generating progress. Dark theme with an orange accent; resembles an AI media gallery.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Newsreader:wght@500&display=swap">
+<style>
+:root{--bg:#0e0d0c;--sf:#161514;--ln:#2a2826;--tx:#f1ece6;--mu:#8d867e;--ac:#ef8a6b;--ok:#6fcf8f;--er:#ef6b6b;--on:#1a0f0a;--sh:rgba(0,0,0,.5);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#faf6f1;--sf:#fff;--ln:#e5ddd3;--tx:#1d1a17;--mu:#7a7168;--ac:#c9552e;--ok:#1f8a47;--er:#c43a3a;--on:#fff;--sh:rgba(0,0,0,.15);color-scheme:light}}
+:root[data-theme="dark"]{--bg:#0e0d0c;--sf:#161514;--ln:#2a2826;--tx:#f1ece6;--mu:#8d867e;--ac:#ef8a6b;--ok:#6fcf8f;--er:#ef6b6b;--on:#1a0f0a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+.w{max-width:1120px;margin:0 auto;padding:0 20px 120px}
+nav{display:flex;justify-content:flex-end;align-items:center;gap:22px;padding:22px 0;color:var(--ac);font-weight:600}
+nav a{color:inherit;text-decoration:none}nav .on{text-decoration:underline;text-underline-offset:6px}
+nav .lo{border:1px solid var(--ac);padding:8px 16px;border-radius:8px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:18px 0 26px}
+h1{font:500 clamp(34px,6vw,52px)/1.05 Newsreader,Georgia,serif;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--mu);margin:0}
+.live{display:flex;align-items:center;gap:8px;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.g{background:var(--ac);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+.tb{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-block:1px solid var(--ln);margin-bottom:28px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{background:none;border:1px solid transparent;border-radius:8px;padding:6px 12px;color:var(--mu)}
+.seg button.a{border-color:var(--ac);color:var(--ac)}
+.seg small{opacity:.7;margin-left:4px}
+.rt{display:flex;gap:10px;align-items:center}
+.btn{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px 13px}
+.btn:hover:not(:disabled){border-color:var(--ac)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+.btn.dng{color:var(--er)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.job{margin-bottom:38px}
+.jh{display:flex;gap:14px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.av{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#f3c9a8 0 28%,transparent 29%),linear-gradient(#5b6b8c,#2a3350);flex:none}
+.jt{flex:1;min-width:200px}
+.jt h2{font:500 22px/1.2 Newsreader,Georgia,serif;margin:0}
+.jt p{margin:2px 0 0;color:var(--mu);font-size:12px}
+.ja{display:flex;gap:8px}
+.g3{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.c{background:var(--sf);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.c.s{border-color:var(--ac)}
+.art{aspect-ratio:16/9;position:relative;display:flex;align-items:center;padding:6%;overflow:hidden}
+.txt{font:800 clamp(20px,3.2vw,30px)/1 "JetBrains Mono",monospace;max-width:62%;text-transform:none;letter-spacing:-.03em;position:relative;z-index:1}
+.face{position:absolute;right:-4%;bottom:-8%;width:42%;aspect-ratio:1;border-radius:50% 50% 0 0;background:radial-gradient(circle at 50% 30%,#f3c9a8 0 22%,transparent 23%),linear-gradient(#3b4a6b,#1c2438)}
+.sk{background:linear-gradient(100deg,var(--sf) 30%,var(--ln) 50%,var(--sf) 70%) 0 0/300% 100%;animation:sh 1.4s infinite linear;flex-direction:column;justify-content:center;gap:10px}
+@keyframes sh{to{background-position:-300% 0}}
+.bar{width:60%;height:5px;border-radius:3px;background:var(--ln);overflow:hidden}.bar b{display:block;height:100%;background:var(--ac)}
+.pct{color:var(--mu);font-size:12px}
+.fail{background:repeating-linear-gradient(45deg,var(--sf) 0 10px,var(--bg) 10px 20px);color:var(--er);justify-content:center;text-align:center;font-size:12px}
+.ck{position:absolute;top:10px;left:10px;z-index:2;width:20px;height:20px;accent-color:var(--ac);cursor:pointer}
+.ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;flex-wrap:wrap}
+.st{font-size:12px}.st span{color:var(--mu)}
+.bd{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px}
+.bd.done{color:var(--ok)}.bd.gen{color:var(--ac)}.bd.failed{color:var(--er)}
+.ca{display:flex;gap:6px}
+.ca .btn{padding:4px 10px;font-size:12px}
+.jc{font-size:11px;color:var(--mu);margin-top:2px}
+.em{text-align:center;padding:60px 0;color:var(--mu)}
+.fb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;background:var(--sf);border:1px solid var(--ac);border-radius:12px;padding:10px 14px;box-shadow:0 12px 40px var(--sh);z-index:20;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;animation:up .18s ease-out}
+@keyframes up{from{transform:translate(-50%,12px);opacity:0}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:30;padding:20px}
+.dl{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:22px;max-width:380px;width:100%}
+.dl h3{font:500 22px Newsreader,Georgia,serif;margin:0 0 8px}.dl p{color:var(--mu);margin:0 0 18px}
+.dl div{display:flex;gap:10px;justify-content:flex-end}
+.ts{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:40;animation:up .18s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="w">
+<nav><a href="#">Home</a><a href="#" class="on">Dashboard</a><a href="#" class="lo">Logout</a></nav>
+<div class="hd">
+  <div><h1>Your thumbnails</h1><p class="sub">Every generation, grouped by job. Retry or delete within a job.</p></div>
+  <div class="live" id="live"></div>
+</div>
+<div class="tb">
+  <div class="seg" id="fl"></div>
+  <div class="rt">
+    <div class="seg" id="vw"></div>
+    <button class="btn" data-a="refresh" id="rf">Refresh</button>
+    <button class="btn pri" data-a="new">+ New</button>
+  </div>
+</div>
+<main id="app"></main>
+</div>
+<div id="fbw"></div><div id="ovw"></div><div id="tsw"></div>
+<script>
+const STY={'Futuristic':['linear-gradient(135deg,#0f2027,#2c5364 60%,#4facfe)','#e8fbff'],'Bold text':['linear-gradient(135deg,#f12711,#f5af19)','#fff'],'Minimal dark':['linear-gradient(135deg,#111,#2b2b2b)','#f2f2f2'],'Cinematic':['linear-gradient(135deg,#1b2735,#c97b3c)','#fff'],'Neon glow':['linear-gradient(135deg,#240046,#c9184a)','#ffe5f1'],'Clean tutorial':['linear-gradient(135deg,#e0f2fe,#7dd3fc)','#0c2a3d'],'Comic pop':['linear-gradient(135deg,#ffe53b,#ff2525)','#1a1a1a']};
+const ERR='Image model timed out. Retry to try again.';
+let jobs=[
+ {id:'job_8f21',prompt:'iPhone 17 Review',mins:2,items:[{id:'a1',style:'Futuristic',text:'iPhone 17 Review',st:'done'},{id:'a2',style:'Bold text',text:'iPHONE 17 REVIEW',st:'done'},{id:'a3',style:'Minimal dark',text:'iPhone 17 Review',st:'gen',p:34}]},
+ {id:'job_5c09',prompt:'I quit my job: 30 days later',mins:41,items:[{id:'b1',style:'Cinematic',text:'30 days later',st:'done'},{id:'b2',style:'Neon glow',text:'I QUIT',st:'failed',err:ERR},{id:'b3',style:'Comic pop',text:'I QUIT!?',st:'failed',err:ERR}]},
+ {id:'job_21de',prompt:'Learn Next.js in 1 hour',mins:190,items:[{id:'c1',style:'Clean tutorial',text:'Next.js in 1 hour',st:'done'},{id:'c2',style:'Comic pop',text:'LEARN NEXT.JS',st:'done'}]}
+];
+let flt='all',view='jobs',sel=new Set(),selJob=null,cool={};
+const $=s=>document.querySelector(s);
+const all=()=>jobs.flatMap(j=>j.items.map(t=>({j,t})));
+const find=id=>all().find(x=>x.t.id===id);
+const ago=m=>m<60?m+' min ago':Math.floor(m/60)+' h ago';
+const left=j=>Math.max(0,Math.ceil(((cool[j]||0)-Date.now())/1000));
+function toast(m){const e=document.createElement('div');e.className='ts';e.textContent=m;$('#tsw').replaceChildren(e);clearTimeout(toast.h);toast.h=setTimeout(()=>e.remove(),2200)}
+function ask(t,b,lab,fn){$('#ovw').innerHTML=`<div class="ov"><div class="dl" role="alertdialog"><h3>${t}</h3><p>${b}</p><div><button class="btn" data-a="x">Cancel</button><button class="btn dng" data-a="ok">${lab}</button></div></div></div>`;ask.fn=fn}
+function card(j,t){
+ const on=sel.has(t.id),[bg,fg]=STY[t.style];let art;
+ if(t.st==='done')art=`<div class="art" style="background:${bg};color:${fg}"><span class="txt">${t.text}</span><i class="face"></i></div>`;
+ else if(t.st==='gen')art=`<div class="art sk"><div class="bar"><b data-p="${t.id}" style="width:${t.p}%"></b></div><span class="pct" data-pt="${t.id}">Generating ${Math.floor(t.p)}%</span></div>`;
+ else art=`<div class="art fail"><span>${t.err}</span></div>`;
+ const ck=t.st==='gen'?'':`<input class="ck" type="checkbox" aria-label="Select ${t.style}" data-a="sel" data-id="${t.id}" data-j="${j.id}" ${on?'checked':''}>`;
+ const c=left(j.id);
+ let acts='';
+ if(t.st==='done')acts=`<button class="btn" data-a="dl">Download</button>`;
+ if(t.st==='failed')acts=`<button class="btn" data-a="retry" data-id="${t.id}" data-j="${j.id}" ${c?'disabled':''} data-cd="${j.id}">${c?'Retry in '+c+'s':'Retry'}</button>`;
+ acts+=`<button class="btn dng" data-a="del" data-id="${t.id}" data-j="${j.id}" ${t.st==='gen'?'disabled':''}>Delete</button>`;
+ const lab={done:'Ready',gen:'Generating',failed:'Failed'}[t.st];
+ return `<div class="c ${on?'s':''}"><div style="position:relative">${ck}${art}</div><div class="ft"><div><div class="st">${t.style}<span class="bd ${t.st}">${lab}</span></div>${view==='all'?`<div class="jc">${j.id} · ${ago(j.mins)}</div>`:''}</div><div class="ca">${acts}</div></div></div>`}
+function render(){
+ const gen=all().filter(x=>x.t.st==='gen').length;
+ $('#live').innerHTML=`<span class="dot ${gen?'g':''}"></span>${gen?gen+' generating · live':'All synced'}`;
+ const n=k=>k==='all'?all().length:all().filter(x=>x.t.st===k).length;
+ $('#fl').innerHTML=[['all','All'],['done','Ready'],['failed','Failed'],['gen','Generating']].map(([k,l])=>`<button data-a="f" data-v="${k}" class="${flt===k?'a':''}">${l}<small>${n(k)}</small></button>`).join('');
+ $('#vw').innerHTML=[['jobs','By job'],['all','All thumbnails']].map(([k,l])=>`<button data-a="v" data-v="${k}" class="${view===k?'a':''}">${l}</button>`).join('');
+ const ok=t=>flt==='all'||t.st===flt;
+ let h='';
+ if(view==='all'){const l=all().filter(x=>ok(x.t));h=l.length?`<div class="g3">${l.map(x=>card(x.j,x.t)).join('')}</div>`:''}
+ else h=jobs.map(j=>{const l=j.items.filter(ok);if(!l.length)return'';
+  const f=j.items.filter(t=>t.st==='failed').length,d=j.items.filter(t=>t.st==='done').length,g=j.items.filter(t=>t.st==='gen').length,c=left(j.id);
+  return `<section class="job"><div class="jh"><i class="av"></i><div class="jt"><h2>${j.prompt}</h2><p>${j.id} · ${ago(j.mins)} · ${d} ready${g?', '+g+' generating':''}${f?', '+f+' failed':''}</p></div><div class="ja"><button class="btn" data-a="retryjob" data-j="${j.id}" data-cd="${j.id}" ${f&&!c?'':'disabled'}>${c?'Retry in '+c+'s':'Retry failed'+(f?' ('+f+')':'')}</button><button class="btn dng" data-a="deljob" data-j="${j.id}">Delete all</button></div></div><div class="g3">${l.map(t=>card(j,t)).join('')}</div></section>`}).join('');
+ $('#app').innerHTML=h||`<div class="em">${jobs.length?'Nothing matches this filter.':'No thumbnails yet.'}<br><br><button class="btn pri" data-a="new">Create thumbnails</button></div>`;
+ const k=sel.size,fr=[...sel].filter(i=>find(i)?.t.st==='failed').length;
+ $('#fbw').innerHTML=k?`<div class="fb"><span>${k} selected</span><button class="btn" data-a="retrysel" ${fr&&!left(selJob)?'':'disabled'}>Retry failed (${fr})</button><button class="btn dng" data-a="delsel">Delete selected</button><button class="btn" data-a="clear">Clear</button></div>`:'';
+}
+function retry(jid,ids){if(left(jid))return toast('Retry is cooling down');const j=jobs.find(x=>x.id===jid);let c=0;j.items.forEach(t=>{if(ids.includes(t.id)&&t.st==='failed'){t.st='gen';t.p=0;c++}});if(!c)return;cool[jid]=Date.now()+8000;toast(c>1?'Retrying '+c+' thumbnails':'Retry started');sel.clear();render()}
+function rm(ids){jobs.forEach(j=>j.items=j.items.filter(t=>!ids.includes(t.id)));jobs=jobs.filter(j=>j.items.length);ids.forEach(i=>sel.delete(i));if(!sel.size)selJob=null;render()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,jid=b.dataset.j;
+ if(a==='f'){flt=b.dataset.v;render()}
+ else if(a==='v'){view=b.dataset.v;render()}
+ else if(a==='sel'){if(selJob&&selJob!==jid){sel.clear();toast('Selection is limited to one job')}selJob=jid;sel.has(id)?sel.delete(id):sel.add(id);if(!sel.size)selJob=null;render()}
+ else if(a==='clear'){sel.clear();selJob=null;render()}
+ else if(a==='retry')retry(jid,[id]);
+ else if(a==='retryjob')retry(jid,jobs.find(j=>j.id===jid).items.map(t=>t.id));
+ else if(a==='retrysel')retry(selJob,[...sel]);
+ else if(a==='del'){const last=jobs.find(j=>j.id===jid).items.length===1;ask('Delete this thumbnail?',last?'It is the last one in this job, so the job will be removed too.':'This only affects this job and cannot be undone.','Delete',()=>{rm([id]);toast('Deleted')})}
+ else if(a==='delsel')ask('Delete '+sel.size+' thumbnails?','Only thumbnails in this job are affected.','Delete',()=>{rm([...sel]);toast('Deleted')});
+ else if(a==='deljob'){const j=jobs.find(x=>x.id===jid);ask('Delete all in “'+j.prompt+'”?','This removes all '+j.items.length+' thumbnails in this job. Other jobs are not touched.','Delete all',()=>{rm(j.items.map(t=>t.id));toast('Job deleted')})}
+ else if(a==='ok'){const f=ask.fn;$('#ovw').innerHTML='';f()}
+ else if(a==='x')$('#ovw').innerHTML='';
+ else if(a==='dl')toast('Download started');
+ else if(a==='new')toast('Opens the generator page');
+ else if(a==='refresh'){b.textContent='Syncing…';setTimeout(()=>{b.textContent='Refresh';toast('Synced just now')},700)}
+});
+setInterval(()=>{let ch=false;
+ all().forEach(({t})=>{if(t.st!=='gen')return;t.p+=3+Math.random()*6;
+  if(t.p>=100){t.st=Math.random()<.15?'failed':'done';t.err=ERR;ch=true}
+  else{const b=document.querySelector(`[data-p="${t.id}"]`),p=document.querySelector(`[data-pt="${t.id}"]`);if(b)b.style.width=t.p+'%';if(p)p.textContent='Generating '+Math.floor(t.p)+'%'}});
+ Object.keys(cool).forEach(k=>{if(cool[k]&&!left(k)){delete cool[k];ch=true}else document.querySelectorAll(`[data-cd="${k}"]`).forEach(x=>{if(x.dataset.a==='retry')x.textContent='Retry in '+left(k)+'s'})});
+ if(ch)render()},700);
+render();
+</script>
+</body>
+</html>

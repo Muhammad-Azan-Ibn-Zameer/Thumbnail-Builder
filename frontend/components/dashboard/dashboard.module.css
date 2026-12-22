@@ -1,0 +1,533 @@
+.container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* 1. Heading */
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.liveIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #b5b0a9;
+  font-size: var(--studio-text-xs);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #71bd7b;
+  box-shadow: 0 0 10px rgba(113, 189, 123, 0.7);
+}
+
+.liveDotActive {
+  background: var(--orange);
+  box-shadow: 0 0 10px rgba(243, 107, 69, 0.8);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* 2. Search + Refresh + New row */
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.searchField {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: #898581;
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 42px 0 42px;
+  border: 1px solid #363638;
+  border-radius: 10px;
+  background: rgba(22, 21, 20, 0.92);
+  color: #f7f3ec;
+  font-size: var(--studio-text-sm);
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.searchInput::placeholder {
+  color: #7a7570;
+}
+
+.searchInput:focus {
+  border-color: var(--orange);
+  background: #191817;
+  box-shadow: 0 0 0 3px rgba(243, 107, 69, 0.14);
+}
+
+/* Hide default WebKit search cancel icon so our custom X / spinner align cleanly */
+.searchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.searchSpinner {
+  position: absolute;
+  right: 14px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid rgba(243, 107, 69, 0.25);
+  border-top-color: var(--orange);
+  animation: spin 0.7s linear infinite;
+}
+
+.clearSearchButton {
+  position: absolute;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8d867e;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.clearSearchButton:hover {
+  color: #f7f3ec;
+  background: #2a2826;
+}
+
+.clearSearchButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* Shared button styling matching existing studio buttons */
+.actionButton,
+.newButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: var(--studio-text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, filter 160ms ease;
+}
+
+.actionButton {
+  border: 1px solid #2e2c2a;
+  background: #161514;
+  color: #f1ece6;
+}
+
+.actionButton:hover:not(:disabled) {
+  border-color: var(--orange);
+  background: #1d1a18;
+}
+
+.actionButton:focus-visible,
+.newButton:focus-visible,
+.filterButton:focus-visible,
+.pageButton:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.actionButton:disabled {
+  background: #121110;
+  border-color: #1f1d1c;
+  color: #6f6c6a;
+  cursor: not-allowed;
+}
+
+.actionButton svg,
+.newButton svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.dangerButton {
+  color: #df736f;
+}
+
+.dangerButton:hover:not(:disabled) {
+  border-color: #df736f;
+  background: rgba(223, 115, 111, 0.1);
+}
+
+.dangerButton:disabled {
+  color: #7d4b49;
+}
+
+.newButton {
+  border: 1px solid var(--orange);
+  background: var(--orange);
+  color: #180d08;
+}
+
+.newButton:hover {
+  filter: brightness(1.06);
+}
+
+/* 3. Gallery Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-block: 1px solid #2a2826;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #9e9790;
+  font-size: var(--studio-text-xs);
+  font-weight: 600;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.filterButton:hover {
+  color: #f1ece6;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.filterButtonActive {
+  border-color: var(--orange);
+  background: rgba(243, 107, 69, 0.12);
+  color: var(--orange);
+}
+
+.filterCount {
+  opacity: 0.75;
+  font-size: 0.72rem;
+}
+
+.selectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.selectionActions .actionButton {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+/* 4. Job sections */
+.jobList,
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.jobSection {
+  padding: var(--panel-padding);
+  border: 1px solid #302e2d;
+  border-radius: 16px;
+  background: rgba(22, 21, 22, 0.86);
+  animation: panelIn 260ms ease-out both;
+}
+
+.jobHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.jobIdentity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.jobAvatar {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #3d3936;
+  background: #1b1b1c;
+}
+
+.jobMeta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.jobMeta h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f7f3ec;
+  font-size: var(--studio-text-xl);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.jobSubtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: #9e9790;
+  font-size: var(--studio-text-xs);
+}
+
+.jobActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.jobActions .actionButton {
+  min-height: 38px;
+  padding: 0 12px;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* Skeletons */
+.skeletonHeadingCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background: #141313;
+}
+
+.skeletonCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 5px 10px 5px 14px;
+}
+
+/* Empty state */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 64px 24px;
+  border: 1px dashed #363638;
+  border-radius: 16px;
+  background: rgba(20, 19, 20, 0.7);
+  text-align: center;
+}
+
+.emptyState h2 {
+  margin: 0;
+  color: #f7f3ec;
+  font-size: var(--studio-text-2xl);
+  font-weight: 400;
+}
+
+.emptyState p {
+  margin: 0;
+  max-width: 440px;
+  color: #8d867e;
+  font-size: var(--studio-text-sm);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* 5. Pagination */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.pageButton {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #2e2c2a;
+  border-radius: 9px;
+  background: #161514;
+  color: #f1ece6;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.pageButton:hover:not(:disabled) {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: #1d1a18;
+}
+
+.pageButton:disabled {
+  border-color: #1f1d1c;
+  background: #121110;
+  color: #555250;
+  cursor: not-allowed;
+}
+
+.pageButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pageStatus {
+  min-width: 112px;
+  text-align: center;
+  color: #b5b0a9;
+  font-size: var(--studio-text-xs);
+}
+
+.spin {
+  animation: spin 0.85s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobSection,
+  .liveDotActive,
+  .searchSpinner,
+  .spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .searchRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .topActions {
+    justify-content: flex-end;
+  }
+
+  .cardGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .jobMeta h2 {
+    white-space: normal;
+  }
+}

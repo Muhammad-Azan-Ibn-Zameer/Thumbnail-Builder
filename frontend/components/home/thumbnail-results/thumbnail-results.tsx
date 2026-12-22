@@ -53,7 +53,7 @@ export default function ThumbnailResults({
               {failedThumbnails.length > 0 && actions.onRetryAll && !isGenerating && (
                 <button
                   type="button"
-                  className={`${styles.retryAllButton} font-mono`}
+                  className={styles.retryAllButton}
                   onClick={actions.onRetryAll}
                   disabled={isDeleting || cooldown.cooldowns.retryAll.isActive}
                 >
@@ -66,7 +66,7 @@ export default function ThumbnailResults({
               {Boolean(data?.thumbnails && data.thumbnails.length > 0) && actions.onDeleteAll && !isGenerating && (
                 <button
                   type="button"
-                  className={`${styles.deleteAllButton} font-mono`}
+                  className={styles.deleteAllButton}
                   onClick={actions.onDeleteAll}
                   disabled={isDeleting || cooldown.cooldowns.deleteAll.isActive}
                   title="Delete all thumbnails"
@@ -147,21 +147,21 @@ export default function ThumbnailResults({
           {/* Keep the slot height reserved so the results panel does not jump while generating or retrying. */}
           <div className={styles.resultErrorSlot}>
             {jobError && !isGenerating && (
-              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+              <div className={`${styles.resultError} font-bold`} role="alert">
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{jobError}</span>
               </div>
             )}
 
             {errors.generation && (
-              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+              <div className={`${styles.resultError} font-bold`} role="alert">
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{errors.generation}</span>
               </div>
             )}
 
             {errors.retry && (
-              <div className={`${styles.resultError} font-mono font-bold`} role="alert">
+              <div className={`${styles.resultError} font-bold`} role="alert">
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{errors.retry}</span>
               </div>
@@ -172,8 +172,8 @@ export default function ThumbnailResults({
         </section>
       )}
 
-      <p className={`${styles.footerNote} font-mono`}>
-        <span>✦</span>  <span className="font-mono">Your ideas, amplified</span>
+      <p className={styles.footerNote}>
+        <span>✦</span> <span>Your ideas, amplified</span>
       </p>
     </>
   );

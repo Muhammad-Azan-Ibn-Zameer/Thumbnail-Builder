@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -28,7 +28,16 @@ const Navbar = () => {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [hasScrolled, setHasScrolled] = useState(false);
   const logoutMutation = useLogoutUser();
+
+  useEffect(() => {
+    const updateScrollState = () => setHasScrolled(window.scrollY > 0);
+
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollState);
+  }, []);
 
   function handleLogout() {
     logoutMutation.mutate(undefined, {
@@ -41,7 +50,7 @@ const Navbar = () => {
   }
 
   return (
-    <nav className={styles.navbar}>
+    <nav className={`${styles.navbar} ${hasScrolled ? styles.scrolled : ""}`}>
       <div className={styles.navbarContent}>
         <div className={styles.navLinks}>
           <Link className={styles.navLink} href="/">Home</Link>

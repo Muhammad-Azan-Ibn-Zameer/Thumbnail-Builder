@@ -14,7 +14,6 @@
   background: #161617;
   font-size: var(--auth-button-font-size);
   font-weight: 700;
-  font-family: var(--font-geist-mono), monospace;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
 }

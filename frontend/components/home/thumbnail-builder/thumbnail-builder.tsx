@@ -262,7 +262,7 @@ export default function ThumbnailBuilder({
       <div className={styles.builderGrid}>
         {/* Upload Column */}
         <div className={styles.uploadColumn}>
-          <label className="font-mono field-label" htmlFor="headshot">
+          <label className="field-label" htmlFor="headshot">
             Headshot Photo <b>*</b>
           </label>
 
@@ -285,13 +285,13 @@ export default function ThumbnailBuilder({
             ) : (
               <span className={styles.uploadPlaceholder}>
                 <span className={styles.plusIcon}>+</span>
-                <span className="font-mono">Click to upload</span>
+                <span>Click to upload</span>
                 <small className="font-mono">PNG, JPG up to 2MB</small>
               </span>
             )}
             {previewUrl && (
               <>
-                <span className={`${styles.changePhoto} font-mono`}>Change photo</span>{" "}
+                <span className={styles.changePhoto}>Change photo</span>{" "}
                 <span className={styles.removePhotoWrap}>
                   <button
                     className={styles.removePhoto}
@@ -320,15 +320,14 @@ export default function ThumbnailBuilder({
 
         {/* Details Column */}
         <div className={styles.detailsColumn}>
-          <label className="field-label font-mono" htmlFor="prompt">
+          <label className="field-label" htmlFor="prompt">
             Describe your thumbnail <b>*</b>
           </label>
           <textarea
             id="prompt"
-            style={{ fontFamily: "monospace" }}
-            className={`font-mono placeholder:font-mono ${
+            className={
               showValidation && !prompt.trim() ? "input-invalid" : ""
-            }`}
+            }
             value={prompt}
             disabled={isGenerating}
             onChange={(event) => {
@@ -339,7 +338,7 @@ export default function ThumbnailBuilder({
             rows={4}
           />
           <div className={styles.stylesHeading}>
-            <span className="field-label pb-1 font-mono">
+            <span className="field-label pb-1">
               Choose your styles
             </span>
             <span className={`${styles.selectionCount} font-mono`}>
@@ -358,7 +357,7 @@ export default function ThumbnailBuilder({
               aria-expanded={isStyleMenuOpen}
               aria-haspopup="listbox"
             >
-              <span className="font-mono">
+              <span>
                 {selectedStyles.length
                   ? "Add another style"
                   : "Select a visual direction"}
@@ -367,7 +366,7 @@ export default function ThumbnailBuilder({
             </button>
             {isStyleMenuOpen && (
               <div
-                className={`${styles.styleMenu} font-mono`}
+                className={styles.styleMenu}
                 role="listbox"
                 aria-label="Available thumbnail styles"
               >
@@ -398,7 +397,7 @@ export default function ThumbnailBuilder({
           </div>
 
           <div
-            className={`${styles.selectedStyles} font-mono ${
+            className={`${styles.selectedStyles} ${
               selectedStyles.length > 0 ? styles.hasSelections : ""
             }`}
             aria-label="Selected styles"
@@ -425,12 +424,12 @@ export default function ThumbnailBuilder({
               );
             })}
           </div>
-          <p className={`${styles.styleHint} pt-2 font-mono`}>
+          <p className={`${styles.styleHint} pt-2`}>
             Choose up to 3 styles. Each adds a different creative direction.
           </p>
           {showValidation &&
             ((!file && !existingHeadshotUrl) || !prompt.trim() || selectedStyles.length === 0) && (
-              <p className={`${styles.validationMessage} font-mono`} role="alert">
+              <p className={styles.validationMessage} role="alert">
                 Add a headshot, description, and at least one style to continue.
               </p>
             )}
@@ -438,7 +437,7 @@ export default function ThumbnailBuilder({
       </div>
 
       {isGenerating && (
-        <p className={`${styles.builderLockMessage} font-mono`} role="status">
+        <p className={styles.builderLockMessage} role="status">
           Your thumbnails are generating. Editing is temporarily unavailable.
         </p>
       )}
@@ -458,7 +457,7 @@ export default function ThumbnailBuilder({
           ✦
         </span>
 
-        <span className="font-mono">
+        <span>
           {isLoading
             ? "Preparing your thumbnails..."
             : "Generate Thumbnails"}

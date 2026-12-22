@@ -525,6 +525,7 @@ async function handleRetryAll() : Promise<void> {
         isGenerating={isJobInProgress}
         isRetryingAll={isRetryingAll}
         isDeleting={isDeleting}
+        
         resultStyles={resultStyles}
         generationStartedAt={generationStartedAt}
         retryingThumbnails={retryingThumbnails}
