@@ -45,6 +45,7 @@ export default function HomeClient() {
 
   const [retryError, setRetryError] = useState("");
   const [retryingThumbnails, setRetryingThumbnails] = useState<Record<string, number>>({});
+  const [retryAllIds, setRetryAllIds] = useState<string[]>([]);
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
@@ -56,7 +57,7 @@ export default function HomeClient() {
   //* rate limiter setup for thumbnail result components (delete , edit , etc buttons)
   const [rateLimitErrors, setRateLimitErrors] = useState<ThumbnailRateLimitErrors>({});
   const { cooldowns,  showMessage : showCooldownMessage, secondsRemaining : cooldownSecondsRemaining } = useThumbnailCooldowns(rateLimitErrors);
-  
+
   function clearRateLimitError(key: ThumbnailCooldownKey) {
     setRateLimitErrors((current) => ({ ...current, [key]: undefined }));
   }
@@ -69,6 +70,11 @@ export default function HomeClient() {
     return true;
   }
 
+  console.log("=======================================")
+  console.log("=======================================")
+  console.log("JOB ID", jobId)
+  console.log("=======================================")
+  console.log("=======================================")
   //* Ten stack query hooks
 
   const {data , isError, error , isLoading} = useJobThumbnails(jobId ?? "" , isGenerating)
@@ -77,6 +83,12 @@ export default function HomeClient() {
   const hasPendingThumbnails = Boolean(data?.thumbnails.some(
     (thumbnail) => thumbnail.status === "pending" || thumbnail.status === "generating",
   ));
+  const isRetryingAll = retryAllIds.some((id) => {
+    if (retryingThumbnails[id] !== undefined) return true;
+    const thumbnail = data?.thumbnails.find((item) => item.id === id);
+    return thumbnail?.status === "pending" || thumbnail?.status === "generating";
+  });
+  
   const isTerminalJob = data?.status === "completed" || data?.status === "failed";
   const isJobInProgress = isGenerating || hasPendingThumbnails || Object.keys(retryingThumbnails).length > 0;
 
@@ -169,10 +181,17 @@ export default function HomeClient() {
 
   //? Recover an in-flight backend job on mount when a refresh clears memory before sessionStorage stores jobId.
   useEffect(() => {
+    console.log({
+  isAuthenticated,
+  jobId,
+  isGenerating,
+  hasChecked: hasCheckedActiveJobRef.current,
+});
     if (!isAuthenticated || jobId || isGenerating || hasCheckedActiveJobRef.current) {
+      console.log("if conditions runs so Get Active Job function will run")
       return;
     }
-
+    console.log("USE EFFECT RUNS To Get Active Jobs")
     const controller = new AbortController();
     activeRecoveryAbortRef.current = controller;
 
@@ -182,6 +201,7 @@ export default function HomeClient() {
         setActiveJobLoade(true)
         //* why we pass signal see in cleanup function
         const activeJob = await getActiveJob(controller.signal);
+        console.log("Active Jobs" , activeJob)
         if (controller.signal.aborted || !activeJob) return;
 
         
@@ -194,10 +214,10 @@ export default function HomeClient() {
 
       } catch (err: unknown) {
         if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
-          return;
+           console.log("Failed to recover active job:", err);
         }
         //? Best-effort recovery: keep mount non-blocking if checking active jobs fails.
-        console.warn("Failed to recover active job:", err);
+        console.log("Failed to recover active job:", err);
         
       } finally {
         //? Mark recovery complete only when not aborted (allows StrictMode remounts to complete).
@@ -216,6 +236,7 @@ export default function HomeClient() {
     })();
 
     return () => {
+      console.log("cleanup function runs")
     //* 1. aborted (boolean) — starts as false, and flips to true the instant controller.abort() is called.
     //* so when user leave this page the cleanup function calls controller.abort() which filps the aborted boolean
     //* to True so during this if a controller.abort() fires while the HTTP request is still in flight, the browser immediately
@@ -243,6 +264,7 @@ export default function HomeClient() {
     setIsGenerating(true);
     setLoading(true)
     setResultStyles(styles);
+    setRetryAllIds([]);
     setGenerationError("");
     sessionStorage.removeItem("jobId");
     setJobId(null)
@@ -264,7 +286,12 @@ export default function HomeClient() {
 
   //* delete handlers
   function handleDelete(thumbnailId: string, styleId?: string): void {
-    if (!thumbnailId || !jobId || isJobInProgress || isDeleting || cooldowns.deleteSingle.isActive) return;
+    const target = data?.thumbnails.find((item) => item.id === thumbnailId);
+    const isTargetBusy =
+      retryingThumbnails[thumbnailId] !== undefined ||
+      target?.status === "pending" ||
+      target?.status === "generating";
+    if (!thumbnailId || !jobId || isRetryingAll || isTargetBusy || isDeleting || cooldowns.deleteSingle.isActive) return;
     setDeleteError("");
     setPendingDelete({ kind: "single", thumbnailId, styleId, styleName: styleId });
   }
@@ -344,6 +371,7 @@ async function handleRetry(styleId: string) :  Promise<void>  {
       // Remember when this retry starts so its progress can continue from the same time.
       const startedAt = Date.now();
       setRetryError("");
+      if (!isRetryingAll) setRetryAllIds([]);
 
       // Show the shimmer immediately while we wait for the retry API response.
       setRetryingThumbnails((current) => ({ ...current, [failed.id]: startedAt }));
@@ -413,6 +441,7 @@ async function handleRetryAll() : Promise<void> {
     const retryingIds = failed.map((thumbnail) => thumbnail.id);
 
     setRetryError("");
+    setRetryAllIds(retryingIds);
     setRetryingThumbnails((current) => ({
       ...current,
       ...Object.fromEntries(retryingIds.map((id) => [id, startedAt])),
@@ -459,6 +488,7 @@ async function handleRetryAll() : Promise<void> {
     });
     } catch (error) {
 
+       setRetryAllIds([]);
        setRetryingThumbnails((current) => {
          const next = { ...current };
          retryingIds.forEach((id) => delete next[id]);
@@ -493,6 +523,7 @@ async function handleRetryAll() : Promise<void> {
       <ThumbnailResults
         data={data}
         isGenerating={isJobInProgress}
+        isRetryingAll={isRetryingAll}
         isDeleting={isDeleting}
         resultStyles={resultStyles}
         generationStartedAt={generationStartedAt}

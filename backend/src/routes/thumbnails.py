@@ -86,7 +86,7 @@ async def upload_headshot(request: Request, response: Response, file : UploadFil
 
 # 2 Then user write the prompt and select the style and the no of images to generates and click the generate button 
 @router.post("/job" , response_model=ApiResponse[JobResponse])
-@limiter.limit("1/2 minute")
+@limiter.limit("2/2 minute")
 async def generate_thumbnail(
     request: Request,
     response: Response,
@@ -132,7 +132,14 @@ async def generate_thumbnail(
                 session.add(thumbnail)
                 thumbnails.append(thumbnail)
 
-        await session.commit()  
+        await session.commit()
+        logger.warning(
+            "Committed thumbnail job: id=%s user_id=%s status=%s created_at=%s",
+            job.id,
+            job.user_id,
+            job.status,
+            job.created_at.isoformat() if job.created_at else None,
+        )
 
         job_snapshot = JobResponse(
             id=job.id,
@@ -165,7 +172,7 @@ async def generate_thumbnail(
         await idem.complete(status_code=200, body=api_resp.model_dump(mode="json"), response=response)
         
         # logger.warning("Sleeping for 10 seconds")
-        # await asyncio.sleep(10)
+        # await asyncio.sleep(20)
         # await asyncio.create_task(process_job(job.id)) # THIS IS BLOCKING CODE  # this way we only return the response to the user when all the thumbnails are generated and uploaded successfully. which is not a good idea because it will take a long time to generate the thumbnails and the user will have to wait for the response.
         asyncio.create_task(process_job(job.id)) # schedule task on event loop  # this way we return the response to the user immediately and the thumbnails will be generated and uploaded in the background. which is a good idea because it will not block the user and the user can continue to use the app while the thumbnails are being generated.
 
@@ -209,11 +216,17 @@ async def _build_job_response(session: AsyncSession, job: Job) -> JobResponse:
 #? Return the user's newest pending/processing job so page refreshes mid-generate can recover without sessionStorage.
 @router.get("/jobs/active", response_model=ApiResponse[Optional[JobResponse]])
 async def get_active_job(
+    response: Response,
     session: AsyncSession = Depends(get_async_session),
     curr_user: User = Depends(get_current_user),
 ):
+    # print("="*20)
+    # print("get active data route hit")
+    # print("="*20)
 
-    logger.info("Get active job function get called")
+    response.headers["Cache-Control"] = "no-store"
+    # logger.warning("Active-job lookup started: authenticated_user_id=%s", curr_user.id)
+    
     active_job = (await session.exec(
         select(Job)
         .where(
@@ -225,6 +238,10 @@ async def get_active_job(
     )).first()
 
     if not active_job:
+        logger.warning(
+            "Active-job lookup found no pending/processing job: authenticated_user_id=%s",
+            curr_user.id,
+        )
         return ApiResponse(message="No active job found.", data=None)
 
     data = await _build_job_response(session, active_job)
@@ -418,7 +435,8 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
             data=retry_responses
         )
         await idem.complete(status_code=200, body=api_resp.model_dump(mode="json"), response=response)
-
+        # logger.warning("Sleeping for 10 seconds")
+        # await asyncio.sleep(10)
         for thumbnail in failed_thumbnails:
             asyncio.create_task(generate_single_thumbnail(
                 user_prompt=job.user_prompt,

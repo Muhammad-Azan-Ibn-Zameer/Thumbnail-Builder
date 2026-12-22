@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RATE_LIMIT_ACTIONS } from "@/constants";
 import { useRateLimitStatus } from "@/hooks/use-rate-limit-status";
@@ -43,6 +43,7 @@ export function useThumbnailCooldowns(
   const queryClient = useQueryClient();
   const { data: records = EMPTY_COOLDOWNS } = useRateLimitStatus();
   const [now, setNow] = useState(() => Date.now());
+  const dismissedToastRef = useRef<{ key: ThumbnailCooldownKey; expiry: number } | null>(null);
 
   const applicationExpiry = Math.max(
     0,
@@ -147,12 +148,24 @@ export function useThumbnailCooldowns(
       return;
     }
 
+    const activeExpiry = expiryByAction[activeToastKey];
+    const dismissed = dismissedToastRef.current;
+    if (dismissed?.key === activeToastKey && dismissed.expiry === activeExpiry) {
+      return;
+    }
+
     toast.add({
       id: THUMBNAIL_RATE_LIMIT_TOAST_ID,
       type: "error",
       timeout: 0,
       title: "Too many requests",
       description: `${COOLDOWN_LABELS[activeToastKey]}: try again in ${formatCooldownTime(activeToastSeconds)}`,
+      onClose: () => {
+        dismissedToastRef.current = {
+          key: activeToastKey,
+          expiry: activeExpiry,
+        };
+      },
     });
   }, [activeToastKey, activeToastSeconds]);
   

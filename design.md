@@ -1,25 +1,58 @@
-![Card Image](./Screenshot%202026-12-21%20at%203.20.08 AM.png)
-![Card Image with 3 dots menu preview](./Screenshot%202026-12-21%20at%203.20.51 AM.png)
+# Task: Build a `VariantCard` component with a three-dot action menu
 
+## Context
+- Stack: <React + TypeScript + Tailwind + shadcn/ui, or yours>
+- Backend: `backend/src/services/imagekit_services.py` → `get_variant_function`
+  returns <describe: e.g. 3 URLs keyed by variant name: "small", "medium", "large">
+- Reference screenshots:
+  - `/Users/muhammadazan/Developer/fastapi/fast-api-with-crc/card-defualt1.png`: card at rest
+  - `/Users/muhammadazan/Developer/fastapi/fast-api-with-crc/card-defualt2.png`: card at rest
+  - `/Users/muhammadazan/Developer/fastapi/fast-api-with-crc/card-with-menu.png`: card with the menu open
+## 1. Card layout
+- Outer container: dark surface, subtle 1px border, large radius (~24px).
+- Preview area: inset with consistent padding, thin border, rounded corners,
+  image fills it (`object-cover`). Show a placeholder when there is no image.
+- Footer row: title left-aligned (large, white, medium weight); three-dot
+  button right-aligned on the same row.
+- Overall look: minimal, premium dark UI with balanced spacing.
 
-### **Card Design Description**
-A dark-themed card with a large, rounded outer container and a subtle dark border. Inside the card, display an image or preview as a placeholder, positioned with consistent padding around it. The image container should have a thin border and rounded corners, creating a clear separation between the preview and the card background.
+## 2. Three-dot button
+- Rest: muted gray dots, no background.
+- Hover/open: white dots on a lighter rounded-square background.
+- Click toggles the dropdown. It closes on outside click and on Esc.
 
-Below the image, display the card title in large, white, left-aligned typography. Place a three-dot action button at the bottom-right corner of the card. Clicking this button opens a contextual dropdown menu with relevant actions.
+## 3. Dropdown menu
+Darker than the card, thin border, large radius, anchored to the button.
+Gray icon on the left, white label. Groups separated by divider lines:
 
-**Key design details:**
+**Group 1: Preview variants** (one item per variant from `get_variant_function`)
+1. <Variant 1 name>: opens that variant's preview
+2. <Variant 2 name>: ...
+3. <Variant 3 name>: ...
 
-- Dark background with a subtle border.
-- Large rounded corners on the outer card.
-- Image/preview placeholder inside with consistent padding, border, and rounded corners.
-- Card title below the image, aligned to the left.
-- Three-dot action button aligned to the bottom-right.
-- Smooth spacing and balanced layout.
-- Minimal, modern interface with a premium dark aesthetic.
+**Group 2: Actions**
+- **Retry**: calls <endpoint/handler>, shows a loading state while running
+- **Delete**: red text and icon, opens a confirmation dialog before deleting
 
+## 4. Props / data
+```ts
+type VariantCardProps = {
+  title: string;
+  imageUrl?: string;
+  variants: { name: string; url: string }[];
+  onRetry: () => void;
+  onDelete: () => void;
+};
+```
 
-**Three dots menu:**
+## 5. Constraints
+- Match the existing project components and styling tokens.
+- Keyboard accessible (arrow keys in the menu, focus ring on the button).
+- Don't change the backend.
 
-- as opened must show following 
-- single retry and delete  option (delete as red)
-- all 3 preview options for variants ![check get_variant_function](./backend/src/services/imagekit_services.py)
+## Acceptance checklist
+- [ ] The card matches `card-default.png` visually
+- [ ] The menu matches `card-menu-open.png`
+- [ ] Preview items render one entry per variant
+- [ ] Delete is red and asks for confirmation
+- [ ] The menu closes on outside click and Esc

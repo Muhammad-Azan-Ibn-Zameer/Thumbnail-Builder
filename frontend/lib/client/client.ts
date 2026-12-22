@@ -15,11 +15,12 @@ export async function FETCH_API_METHOD<T>(basePath: string, endpoint: string, op
             headers.set("Content-Type", "application/json")
         }
 
-        const url = `${basePath}/${endpoint}`;
+        const url = `${basePath}${endpoint}`;
         const requestOptions: RequestInit = {
             ...options,
             headers,
             credentials: options?.credentials ?? "include",
+ 
         };
 
         let response = await fetch(url, requestOptions); // main request

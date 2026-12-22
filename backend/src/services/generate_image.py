@@ -118,7 +118,6 @@ async def generate_single_thumbnail(thumbnail_id: str, user_prompt: str, headsho
 #* create tasks of generate_single_thumbnail based on the no of thumbnail user wants to generate
 async def process_job(job_id : str):
    logger.info(f"Processing job with ID: {job_id}")
-
    async with async_session_maker() as session:
       job = await session.get(Job , job_id)
       if not job:

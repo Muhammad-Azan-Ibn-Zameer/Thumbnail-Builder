@@ -42,6 +42,7 @@ export async function get_all_thumbnails(job_id : string){
 export async function getActiveJob(signal?: AbortSignal): Promise<JobResponse | null> {
     return await FETCH_API_METHOD<JobResponse | null>(THUMBNAILS_API, "/jobs/active", {
         method: "GET",
+        cache: "no-store",
         signal,
     });
 }
