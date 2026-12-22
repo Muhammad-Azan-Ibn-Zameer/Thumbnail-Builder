@@ -226,13 +226,13 @@ export function ThumbnailCard({
         )}
       </article>
 
-      <ThumbnailPreviewDialog
+      {/* <ThumbnailPreviewDialog
         open={preview !== null}
         title={title}
         variantLabel={preview?.label ?? ""}
         imageUrl={preview?.url ?? ""}
         onClose={() => setPreview(null)}
-      />
+      /> */}
     </>
   );
 }
