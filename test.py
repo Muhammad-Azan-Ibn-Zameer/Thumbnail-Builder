@@ -60,3 +60,7 @@
 # - is it read often, 
 # - does it change rarely,
 # - is it slow or costly to produce? If the answer to all three is yes, it's a good candidate.
+
+
+value=  "hi am io3ek3md 3emd e3md3e/// ?? ___ >&&%"
+print(value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"))

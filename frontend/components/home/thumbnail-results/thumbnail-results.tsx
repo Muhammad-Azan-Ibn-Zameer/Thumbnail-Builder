@@ -136,7 +136,7 @@ export default function ThumbnailResults({
               //? #? Keep key=styleId so arriving thumbnail data updates the existing skeleton in-place instead of remounting at 0%.
               return <ThumbnailCard key={styleId} state="loading" title={friendlyStyleName}
                 startedAt={thumbnail
-                  ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? parseUtcTimestamp(thumbnail.created_at)
+                  ? getThumbnailProgressStart(thumbnail.job_id, thumbnail.id) ?? parseUtcTimestamp(thumbnail.generation_started_at ?? thumbnail.created_at)
                   : (generationStartedAt ?? Date.now())} />;
             })}
 

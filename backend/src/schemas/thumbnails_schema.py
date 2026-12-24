@@ -24,6 +24,8 @@ class ThumbnailResponse(BaseModel):
     imageKit_url: str = None
     error_message: Optional[str] = None
     variants: Optional[dict] = None
+    position: int
+    generation_started_at: str
     created_at: str
 
 class JobResponse(BaseModel):

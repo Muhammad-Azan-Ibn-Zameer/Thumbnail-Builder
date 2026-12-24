@@ -70,11 +70,7 @@ export default function HomeClient() {
     return true;
   }
 
-  console.log("=======================================")
-  console.log("=======================================")
-  console.log("JOB ID", jobId)
-  console.log("=======================================")
-  console.log("=======================================")
+
   //* Ten stack query hooks
 
   const {data , isError, error , isLoading} = useJobThumbnails(jobId ?? "" , isGenerating)
@@ -364,6 +360,15 @@ export default function HomeClient() {
 
 
 //* retry handlers
+// Retry navigation race (single and Retry All): the temporary shimmer state lives
+// in this component. If the user navigates away while the retry request is in
+// flight, that local state is lost. On return, the thumbnail can briefly render
+// as failed until the retry request succeeds and the shared query cache updates
+// it to pending/generating.
+
+// if user refesh while retry and retryAll request in flight then 
+// useJobThumbnails  get called and recover all the thumbnails
+// plus the once retry or retryAll route mark as pending
 async function handleRetry(styleId: string) :  Promise<void>  {
       const failed = data?.failed?.find((t) => t.style_name === styleId);
       if (!failed || !jobId || cooldowns.retrySingle.isActive || retryingThumbnails[failed.id] !== undefined) return;
@@ -387,7 +392,7 @@ async function handleRetry(styleId: string) :  Promise<void>  {
           idempotencyKey,
         });
         const acceptedIds = [response.thumbnail_id];
-
+        console.log("Accepted ids come back", response)
         // The API accepted the retry. Save its start time to localstorage so a page refresh can resume the percentage.
         setThumbnailProgressStarts(jobId, Object.fromEntries(acceptedIds.map((id) => [id, startedAt])));
 
@@ -460,6 +465,7 @@ async function handleRetryAll() : Promise<void> {
       idempotencyKey,
     })
     const acceptedIds = response.map((item: RetryThumbnailResponse) => item.thumbnail_id);
+    console.log("Accepted ids come back", response)
 
     // Save the click time only for thumbnails the backend accepted, so their percentages continue smoothly.
     // when thumbnail are generating we are showing  generation percentage one it thats why we store
