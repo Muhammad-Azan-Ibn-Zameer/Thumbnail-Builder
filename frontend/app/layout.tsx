@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import TenStackQueryProvider from '@/providers/Provider'
 import { Toaster } from "@/components/ui/toast";
+import Navbar from "@/components/navbar/Navbar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <TenStackQueryProvider>
+          <Navbar />
         {children}
         <Toaster />
         </TenStackQueryProvider>

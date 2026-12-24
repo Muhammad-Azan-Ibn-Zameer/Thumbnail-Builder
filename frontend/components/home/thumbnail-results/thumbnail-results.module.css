@@ -6,7 +6,7 @@
   margin-top: 28px;
   color: #676361;
   text-align: center;
-  font-family: Georgia, serif;
+  font-family: var(--font-heading);
   font-size: var(--studio-text-sm);
   font-style: italic;
 }
@@ -43,7 +43,6 @@
   font-weight: 700;
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
-  font-family: monospace , "sans-serif";
 }
 .retryAllButton {
   color: #ffffff;
@@ -75,7 +74,7 @@
   color: #7d4b49;
 }
 .resultsHeading :global(.eyebrow) { margin-bottom: 8px; }
-.resultsHeading h2 { margin: 0; color: #f7f3ec; font-family: Georgia, serif; font-size: var(--studio-text-2xl); font-weight: 400; }
+.resultsHeading h2 { margin: 0; color: #f7f3ec; font-size: var(--studio-text-2xl); font-weight: 400; }
 .liveStatus { display: inline-flex; align-items: center; gap: 8px; color: #e5b27e; font-size: var(--studio-text-sm); }
 .liveStatus span, .readyBadge span { width: 7px; height: 7px; border-radius: 50%; background: #71bd7b; box-shadow: 0 0 10px #71bd7b; }
 .liveStatus span { animation: pulse 1.2s ease-in-out infinite; }
@@ -245,7 +244,7 @@
   border-radius: 8px;
   color: #fca5a5;
   background: rgba(239, 68, 68, 0.12);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   font-size: var(--studio-text-base);
   letter-spacing: -0.01em;

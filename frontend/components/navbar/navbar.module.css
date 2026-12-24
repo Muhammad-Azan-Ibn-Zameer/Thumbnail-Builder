@@ -4,11 +4,23 @@
 .navbar{
     width: 100%;
     height: 100px;
-  
+    position: sticky;
+    top: 0;
+   background:radial-gradient(circle at 12% 0%, #25201d 0, transparent 30%), #0c0c0d;
+   /* border: #000; */
+   background-attachment: fixed;
+   z-index: 50;
+    border-bottom: 1px solid transparent;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.scrolled{
+    border-bottom-color: #363638;
+    box-shadow: 0 8px 18px rgb(0 0 0 / 18%);
 }
 
 .navbarContent{
-    padding: 40px 60px 0px 0px;
+    padding: 0px 60px 0px 0px;
     width: 100%;
     height: 100%;
     color: var(--orange);
@@ -18,7 +30,6 @@
     gap: 50px;
     font-weight: 600;
     font-size:var(--studio-text-lg) ;
-    font-family: var(--font-mono);
   
 }
 
@@ -108,21 +119,19 @@
     color: #fff;
     font-size: 2rem;
     font-weight: 700;
-    font-family: var(--font-geist-sans), sans-serif;
+    font-family: var(--font-sans);
 }
 
 .logoutDialogDescription[data-slot="alert-dialog-description"]{
     color: #b7aaa3;
     font-size: 1.5rem;
     line-height: 1.6;
-    font-family: var(--font-geist-sans), sans-serif;
 }
 
 .cancelButton[data-slot="alert-dialog-cancel"],
 .confirmButton[data-slot="alert-dialog-action"]{
     min-height: 4rem;
     padding-inline: 2rem;
-    font-family: var(--font-geist-sans), sans-serif;
     font-size: 1.25rem;
 }
 

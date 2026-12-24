@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from src.db.db import create_db_and_tables
+
 from src.routes.thumbnails import router as thumbnails_router
 from src.routes.users import router as users_router
 from src.routes.rate_limit_state import router as rate_limit_state_router
+from src.routes.dashboard import router as dashboard_router
 from fastapi.middleware.cors import CORSMiddleware
 from src.core.exceptions import ApplicationException
 from src.core.error_handler import (
@@ -101,7 +103,7 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.include_router(router=thumbnails_router , prefix="/api/v1") # this becomes /api/v1/thumbnails (prefix combines with the prefix of thumbnails_router)
 app.include_router(router=users_router , prefix="/api/v1") 
 app.include_router(router=rate_limit_state_router, prefix="/api/v1")
-
+app.include_router(router=dashboard_router , prefix="/api/v1")
 
 #* middleware
 app.add_middleware(

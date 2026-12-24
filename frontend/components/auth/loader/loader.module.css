@@ -35,7 +35,7 @@
 
 .label {
   color: #f7f3ec;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   font-size: var(--studio-text-sm);
 }
 

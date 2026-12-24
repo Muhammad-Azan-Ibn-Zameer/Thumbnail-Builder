@@ -11,9 +11,9 @@ export default function Home() {
     <>
     <main className="relative">
 
-      <nav>
-      <Navbar />
-      </nav>
+      {/* <nav> */}
+
+      {/* </nav> */}
 
      <section className="studio-shell">
       <div className="" aria-hidden="true" />
@@ -24,7 +24,7 @@ export default function Home() {
         <div>
           <p className="eyebrow font-mono">AI CREATIVE STUDIO</p>
           <h1>Thumbnail Builder</h1>
-          <p className="font-mono subtitle">Generate YouTube thumbnails with AI</p>
+          <p className="subtitle">Generate YouTube thumbnails with AI</p>
         </div>
         <div className={`${styles.headerStatus} font-mono`}>
           <span /> Ready to create

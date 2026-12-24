@@ -35,6 +35,8 @@ class Thumbnails(SQLModel , table=True):
     )
     imageKit_url : str = Field(default=None , nullable=False)
     imageKit_file_id : str = Field(default=None , nullable=True)
+    position: int = Field(default=0, nullable=False, description="Position within the user's selected style order for this job")
+    generation_started_at: datetime = Field(default_factory=_now, nullable=False)
     created_at: datetime = Field(default_factory=_now , nullable=False)
     
     job : Optional["Job"] = Relationship(back_populates="thumbnails")

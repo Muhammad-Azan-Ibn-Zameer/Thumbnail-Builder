@@ -27,6 +27,7 @@ from typing import Optional
 import asyncio
 import hashlib
 import json
+from datetime import datetime, timezone
 
 from ..core.dependencies import get_current_user
 from ..core.idempotency import begin_idempotency
@@ -119,7 +120,7 @@ async def generate_thumbnail(
         session.add(job)
 
         thumbnails = []
-        for style in thumbnail_request.styles:
+        for position, style in enumerate(thumbnail_request.styles):
             if style not in  STYLE_ORDER:
                 raise ApplicationException(name="VALIDATION", message=f"Invalid style: {style}.", statusCode=400)
             else:
@@ -127,7 +128,8 @@ async def generate_thumbnail(
                     job_id=job.id,
                     style_name=style,
                     status=ThumbnailStatus.PENDING.value,
-                    imageKit_url=thumbnail_request.headshot_url
+                    imageKit_url=thumbnail_request.headshot_url,
+                    position=position,
                 )
                 session.add(thumbnail)
                 thumbnails.append(thumbnail)
@@ -158,6 +160,8 @@ async def generate_thumbnail(
                     imageKit_url=thumbnail.imageKit_url,
                     error_message=thumbnail.error_message,
                     variants=None,
+                    position=thumbnail.position,
+                    generation_started_at=thumbnail.generation_started_at.isoformat(),
                     created_at=thumbnail.created_at.isoformat(),
                 )
                 for thumbnail in thumbnails #* for each thumbnail in thumbnails we create a ThumbnailResponse object and append it to the thumbnails list
@@ -183,7 +187,11 @@ async def generate_thumbnail(
 
 #? Shared DB-to-JobResponse builder used by both job detail and active-job recovery routes.
 async def _build_job_response(session: AsyncSession, job: Job) -> JobResponse:
-    thumbnails = (await session.exec(select(Thumbnails).where(Thumbnails.job_id == job.id)))
+    thumbnails = (await session.exec(
+        select(Thumbnails)
+        .where(Thumbnails.job_id == job.id)
+        .order_by(Thumbnails.position, Thumbnails.created_at, Thumbnails.id)
+    ))
     thumbails_list = []
 
     for t in thumbnails:
@@ -197,6 +205,8 @@ async def _build_job_response(session: AsyncSession, job: Job) -> JobResponse:
                 imageKit_url=t.imageKit_url,
                 error_message=t.error_message,
                 variants=variants,
+                position=t.position,
+                generation_started_at=t.generation_started_at.isoformat(),
                 created_at=t.created_at.isoformat(),
             )
         )
@@ -220,12 +230,8 @@ async def get_active_job(
     session: AsyncSession = Depends(get_async_session),
     curr_user: User = Depends(get_current_user),
 ):
-    # print("="*20)
-    # print("get active data route hit")
-    # print("="*20)
-
+  
     response.headers["Cache-Control"] = "no-store"
-    # logger.warning("Active-job lookup started: authenticated_user_id=%s", curr_user.id)
     
     active_job = (await session.exec(
         select(Job)
@@ -296,7 +302,7 @@ async def get_thumbnails(request : Request, response: Response, job_id: str, ses
 
 # if any thumbnail got failed and user wants to re-generate it
 @router.post('/retry/thumbnail/{thumbnail_id}' , response_model=ApiResponse[RetryThumbnailResponse])
-@limiter.limit("2/3 minute")
+@limiter.limit("200/3 minute")
 async def retry_thumbnail_generation(request: Request, response: Response, thumbnail_id : str  ,session :  AsyncSession = Depends(get_async_session),curr_user: User = Depends(get_current_user)):
     logger.info(f"rety thumbnail route hit for thumbnail id : {thumbnail_id}")
 
@@ -339,6 +345,7 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
 
         thumbnail.status = ThumbnailStatus.PENDING
         thumbnail.error_message = None
+        thumbnail.generation_started_at = datetime.now(timezone.utc).replace(tzinfo=None)
         job.status = JobStatus.PENDING
         await session.commit()
 
@@ -350,6 +357,8 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
         )
         await idem.complete(status_code=200, body=api_resp.model_dump(mode="json"), response=response)
 
+
+
         #* 2 task created in event loop of uvicorn but run when the function returns 
         asyncio.create_task(generate_single_thumbnail(
             thumbnail_id=thumbnail.id,
@@ -358,6 +367,7 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
         ))
 
         #1
+
         return api_resp
     except Exception:
         await idem.abort()
@@ -366,7 +376,7 @@ async def retry_thumbnail_generation(request: Request, response: Response, thumb
     
 # if multiple thumbnail fails and user wants to batch generate
 @router.post('/retry/job/{job_id}' , response_model=ApiResponse[list[RetryThumbnailResponse]])
-@limiter.limit("2/5 minute")
+@limiter.limit("200/5 minute")
 async def retry_job_thumbnails(request: Request, response: Response, job_id : str  ,session :  AsyncSession = Depends(get_async_session), curr_user: User = Depends(get_current_user)):
     #? Prevent duplicate batch retries from queueing redundant generation tasks.
     idem = await begin_idempotency(
@@ -416,9 +426,11 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
             )
         #? Keep local list separate from FastAPI's response parameter so header injection stays intact.
         retry_responses = []
+        retry_started_at = datetime.now(timezone.utc).replace(tzinfo=None)
         for thumbnail in failed_thumbnails:
             thumbnail.status = ThumbnailStatus.PENDING
             thumbnail.error_message = None
+            thumbnail.generation_started_at = retry_started_at
             retry_responses.append(RetryThumbnailResponse(thumbnail_id=thumbnail.id , job_id=thumbnail.job_id , status=thumbnail.status))
 
         cache_key = _job_cache_key(job.id, curr_user.id)
@@ -435,8 +447,11 @@ async def retry_job_thumbnails(request: Request, response: Response, job_id : st
             data=retry_responses
         )
         await idem.complete(status_code=200, body=api_resp.model_dump(mode="json"), response=response)
+
+
         # logger.warning("Sleeping for 10 seconds")
         # await asyncio.sleep(10)
+
         for thumbnail in failed_thumbnails:
             asyncio.create_task(generate_single_thumbnail(
                 user_prompt=job.user_prompt,
@@ -652,7 +667,7 @@ async def stream_job_status(request:Request , job_id: str , curr_user: User = De
             
         #* --- KEEP-ALIVE HEARTBEAT ---                                                                                                                             
         # Send an SSE comment to keep the connection open while OpenAI generates
-        logger.info("Sending heartbeat ping to keep connection alive")                                                                                   
+        logger.info("Sending heartbeat ping to keep conn//ection alive")                                                                                   
         yield ": ping\n\n"        
         await asyncio.sleep(1.5) # loop runs after 1.5 seconds everytime
 

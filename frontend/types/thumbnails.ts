@@ -29,6 +29,8 @@ interface ThumbnailResponse {
   imageKit_url?: string;
   error_message?: string;
   variants?: Record<string, string>;
+  position?: number;
+  generation_started_at?: string;
   created_at: string;
 }
 

@@ -17,7 +17,7 @@
   background: #101011;
   font-size: var(--studio-text-xl);
   font-weight: 800;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono);
   text-align: center;
   caret-color: var(--orange);
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -40,7 +40,6 @@
   gap: 6px;
   margin-top: 20px;
   font-size: var(--studio-text-sm);
-  font-family: var(--font-geist-mono), monospace;
   color: #686563;
 }
 
@@ -48,7 +47,6 @@
   color: var(--orange);
   font-size: var(--studio-text-sm);
   font-weight: 700;
-  font-family: var(--font-geist-mono), monospace;
   white-space: nowrap;
   background: none;
   border: none;
